@@ -241,6 +241,37 @@ class FamilyTopicsAndCharacters(unittest.TestCase):
         self.assertIn(self.turn('Hello', 'friendly', 'f')['text'], family.GREETINGS['friendly'])
         self.assertIn(self.turn('Are you scary?', 'friendly', 'f')['text'], server.companion.REPLIES[10])
 
+    def test_tell_me_more_stays_with_the_character_and_topic(self):
+        for profile in character_lines.APPROVED:
+            for _ in range(10):
+                session = f'{profile}-more-{_}'
+                first = self.turn('Who are you?', profile, session)['text']
+                more = self.turn('Tell me more', profile, session)['text']
+                self.assertIn(more, character_lines.LINES[profile][character_lines.WHO])
+                self.assertNotEqual(more, first)
+
+    def test_a_returning_hello_never_uses_a_first_visit_only_greeting(self):
+        for profile, skip in character_lines.FIRST_VISIT_ONLY.items():
+            first_only = {character_lines.LINES[profile][character_lines.GREETING][i] for i in skip}
+            for trial in range(30):
+                session = f'{profile}-return-{trial}'
+                self.turn('How are you?', profile, session)
+                self.assertNotIn(self.turn('Hello', profile, session)['text'], first_only)
+            self.assertTrue(character_lines.greeting_lines(profile, returning=True))
+
+    def test_yes_after_a_question_gets_a_joke_but_not_after_a_statement(self):
+        from replies import JOKE_TOPICS
+        jokes = {line for topic in JOKE_TOPICS for line in server.companion.REPLIES[topic]}
+        question = next(line for line in character_lines.LINES['storyteller'][character_lines.GREETING] if line.endswith('?'))
+        self.memory.commit('q', self.memory.snapshot('q')[0], 'greeting', question)
+        decision = self.turn('Yes', 'storyteller', 'q')
+        self.assertIn(decision['text'], jokes)
+        self.assertEqual(decision['reason'], 'joke')
+        self.assertIn(self.turn('Another one', 'storyteller', 'q')['text'], jokes)
+        statement = character_lines.LINES['guardian'][character_lines.HOW][0]
+        self.memory.commit('s', self.memory.snapshot('s')[0], 'topic', statement)
+        self.assertNotIn(self.turn('Yes', 'guardian', 's')['text'], jokes)
+
     def test_every_draft_line_passes_spoken_reply_and_input_filters(self):
         self.assertEqual(set(character_lines.LINES), {'mischief', 'guardian', 'storyteller'})
         for profile, topics in character_lines.LINES.items():

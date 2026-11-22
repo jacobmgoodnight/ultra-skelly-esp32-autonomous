@@ -18,6 +18,10 @@ APPROVED = frozenset({'mischief', 'guardian', 'storyteller'})
 UNCLEAR, GREETING, CANDY, WHO, SCARY, GOODBYE, HOW, THANKS = 0, 1, 7, 9, 10, 12, 13, 14
 TOPICS = (UNCLEAR, GREETING, CANDY, WHO, SCARY, GOODBYE, HOW, THANKS)
 
+# Greeting lines (by index) that only make sense when a visit starts, such as
+# "A new visitor". A returning "hello" in the same visit skips them.
+FIRST_VISIT_ONLY = {'mischief': frozenset({1}), 'guardian': frozenset({0, 1}), 'storyteller': frozenset({1})}
+
 LINES = {
     'mischief': {
         GREETING: (
@@ -154,6 +158,14 @@ def approved_lines(profile, topic, approved=None):
     if profile not in approved:
         return ()
     return LINES.get(profile, {}).get(topic, ())
+
+
+def greeting_lines(profile, returning, approved=None):
+    lines = approved_lines(profile, GREETING, approved)
+    if not returning:
+        return lines
+    skip = FIRST_VISIT_ONLY.get(profile, frozenset())
+    return tuple(line for index, line in enumerate(lines) if index not in skip)
 
 
 def all_approved(approved=None):

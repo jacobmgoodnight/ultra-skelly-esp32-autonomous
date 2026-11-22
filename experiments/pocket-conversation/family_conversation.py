@@ -95,18 +95,29 @@ def select(transcript, memory, session, profile, cancel, deadline, deck):
         card, _, reply = deck.next_joke()
         marker = 'joke'
     elif re.search(r'\b(?:tell me more|tell us more|go on)\b', text, re.I):
+        own = next((t for t, lines in character_lines.LINES.get(profile, {}).items() if previous in lines), None) \
+            if profile in character_lines.APPROVED else None
         topic = next((i for i, lines in enumerate(REPLIES) if previous in lines), None)
-        if topic is not None:
+        if own is not None:
+            # More from the same character on the same subject.
+            topic = own
+            card, reply = own, deck.pick(character_lines.approved_lines(profile, own), previous)
+        elif topic is not None:
             card, _, reply = deck.next(topic)
         else:
             reply = MORE[profile]
         marker = 'joke' if topic in JOKE_TOPICS else 'more'
     elif re.search(r'\b(?:hello|hi|hey|greetings)\b', text, re.I) or offered_name(text):
-        reply = character_line(deck, profile, character_lines.GREETING, previous) or GREETINGS[profile][int(bool(history))]
+        lines = character_lines.greeting_lines(profile, returning=bool(history))
+        reply = deck.pick(lines, previous) if lines else GREETINGS[profile][int(bool(history))]
         marker = 'greeting'
         name = offered_name(text)
         if name and name.casefold() in NAMES:
             reply = 'Hi, ' + name.capitalize() + '! ' + reply
+    elif previous.endswith('?') and re.fullmatch(r"\s*(?:yes|yeah|yep|sure|ok|okay|please|yes please|begin|tell me)[.!]*\s*", text, re.I):
+        # Skelly just asked a question; a plain yes gets a reviewed joke.
+        card, _, reply = deck.next_joke()
+        marker = 'joke'
     elif (topic := family_topic(text)) is not None:
         reply = character_line(deck, profile, topic, previous)
         if reply is None:

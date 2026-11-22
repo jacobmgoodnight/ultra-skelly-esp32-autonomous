@@ -15,7 +15,7 @@ Approved now: Haunted Guardian, Mischievous Skeleton, Creepy Storyteller.
 **Hello**
 
 - Psst. Over here. Yes, you. I have a joke, and I am not afraid to use it.
-- Well, well. A new visitor. Quick, before the other skeletons notice, want to hear something silly?
+- Well, well. A new visitor. Quick, before the other skeletons notice, want to hear something silly? *(first hello of a visit only)*
 - Hello there. I was just practicing my spookiest face. How did I do?
 
 **Who are you?**
@@ -64,8 +64,8 @@ Approved now: Haunted Guardian, Mischievous Skeleton, Creepy Storyteller.
 
 **Hello**
 
-- Halt. Who approaches my porch at this hour? Ah. A friend. You may pass. For now.
-- Welcome, brave visitor. Few dare to say hello to the guardian of this house.
+- Halt. Who approaches my porch at this hour? Ah. A friend. You may pass. For now. *(first hello of a visit only)*
+- Welcome, brave visitor. Few dare to say hello to the guardian of this house. *(first hello of a visit only)*
 - The moon is up, and so am I. Greetings, traveler.
 
 **Who are you?**
@@ -115,7 +115,7 @@ Approved now: Haunted Guardian, Mischievous Skeleton, Creepy Storyteller.
 **Hello**
 
 - Come closer. Closer. I have a story. It is short, it is spooky, and it ends with a joke.
-- Ah, a listener. Pull up a pumpkin. The night is perfect for a tale.
+- Ah, a listener. Pull up a pumpkin. The night is perfect for a tale. *(first hello of a visit only)*
 - Good evening. The candles are lit, and the bats are quiet. Shall I begin?
 
 **Who are you?**

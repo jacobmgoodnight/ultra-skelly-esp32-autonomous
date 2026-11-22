@@ -41,7 +41,7 @@
     el('check').disabled=checking||busy;el('personality').disabled=el('conversationMode').disabled=el('sensitivity').disabled=el('attending').disabled=el('quickTest').disabled=el('handsFree').disabled=busy;el('brainMode').disabled=el('engine').disabled=busy||el('conversationMode').value==='family';el('profileGuardian').disabled=el('profileStoryteller').disabled=el('conversationMode').value!=='family';
     const cloudVoice=el('engine').value==='elevenlabs';el('tone').disabled=el('voice').disabled=busy||cloudVoice;el('cloudDelivery').disabled=busy||!cloudVoice;el('thinkingCue').disabled=busy||cloudVoice;el('cloudConsent').disabled=busy||!usingCloud();cloudDetails();
     el('forget').disabled=el('shutdown').disabled=!token||checking;
-    if(liveLink)el('enableLive').disabled=liveBusy||busy||!el('isolated').checked;
+    if(liveLink){el('enableLive').disabled=liveBusy||busy||!el('isolated').checked||!!live?.testing();el('propName').disabled=el('isolated').disabled=liveBusy;}
     el('status').textContent=sessionRun?.waiting?'Your turn is next. Microphone off for two seconds, then one quiet calibration second.':turn?.message||'Check the local engine, then choose Talk.';
     const stream=turn?.capture?.stream||live?.testStream(),label=stream?.getAudioTracks?.()[0]?.label;
     el('mic').textContent=stream?'Microphone ON'+(label?' · '+label.slice(0,120):''):'Microphone OFF';
@@ -107,7 +107,7 @@
     el('thinkingCue').checked=el('quickTest').checked=el('handsFree').checked=false;el('thinkingCue').closest('label').hidden=true;el('quickTest').closest('label').hidden=true;el('handsFree').closest('label').hidden=true;el('previewDry').closest('details').hidden=true;el('sessionStatus').hidden=el('cueStatus').hidden=true;
     if(window.SkellyTalkback.LiveLink&&window.SkellyAudio?.frame&&navigator.bluetooth&&window.isSecureContext){
       liveLink=new window.SkellyTalkback.LiveLink(navigator.bluetooth,window.SkellyAudio.frame,{onChange:message=>{el('liveStatus').textContent=message;}});
-      el('isolated').onchange=draw;
+      el('isolated').onchange=()=>{if(liveBusy&&!el('isolated').checked)liveLink.cancel();draw();};
       el('enableLive').onclick=async()=>{
         if(el('enableLive').disabled)return;
         liveBusy=true;draw();el('liveStatus').textContent='Choose your Ultra Skelly in the Bluetooth chooser. Only the speaker request is sent.';
@@ -126,7 +126,8 @@
         try{
           const response=await fetch('/api/status',{signal:abort.signal});
           const value=await window.SkellyConversation.readJSON(response,2048);
-          if(!response.ok||value.ready!==true||value.conversation!==true||value.token!==expected||(el('conversationMode').value==='family'&&value.familyCatalog!==true))throw Error('Companion unavailable');
+          if(!response.ok||value.ready!==true||value.conversation!==true||value.token!==expected)throw Error('Companion unavailable');
+          if(generation===checkGeneration&&token===expected&&familyCatalog&&value.familyCatalog!==true){familyCatalog=false;el('familyModeOption').disabled=true;el('familyStatus').textContent='Family replies are unavailable. Restart the Skelly Live launcher, or choose Open mode while you listen.';if(el('conversationMode').value==='family'){stop(false);el('service').textContent='Connected, but reviewed family replies are unavailable. Restart the Skelly Live launcher.';}draw();}
           if(generation===checkGeneration&&token===expected&&value.modelLoaded===false)el('service').textContent='Companion connected; the local model is stopped. The next local turn may reload it. Check diagnostics if it fails.';
         }catch{
           if(generation===checkGeneration&&token===expected&&!document.hidden){stop(true);token='';familyCatalog=false;el('familyModeOption').disabled=true;el('familyStatus').textContent='Family mode unavailable: check the local companion.';el('localVoiceReady').textContent='Local voice: companion connection lost.';el('service').textContent='Companion connection lost. Microphone stopped. Restart the launcher if needed, then check the local engine.';draw();}

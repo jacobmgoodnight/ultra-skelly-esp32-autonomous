@@ -21,7 +21,8 @@ parser.add_argument('topic', type=int); parser.add_argument('variant', type=int)
 parser.add_argument('--reference', required=True, type=Path, help='Existing synthetic reference WAV; never visitor audio')
 parser.add_argument('--reference-text', required=True, type=Path, help='Exact words in the synthetic reference')
 parser.add_argument('--voice', required=True); parser.add_argument('--delivery', required=True)
-parser.add_argument('--character', choices=('mischief', 'guardian', 'storyteller'), help="Render that character's own line")
+import character_lines
+parser.add_argument('--character', choices=sorted(character_lines.LINES), help="Render that character's own line")
 args = parser.parse_args()
 phrase = catalog_text(args.topic, args.variant, args.character)
 research = ROOT / '.skelly-build/voice-research'

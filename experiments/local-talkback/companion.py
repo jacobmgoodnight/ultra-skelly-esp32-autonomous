@@ -330,7 +330,7 @@ def main():
                 'invalid_voice_id': 'ElevenLabs: voice ID format rejected; local voice is available.',
             }
             print(setup_message[engines.eleven_setup], flush=True)
-            print('Ready: http://127.0.0.1:8766/ — Ctrl+C stops the companion.', flush=True)
+            print('Engines ready on http://127.0.0.1:8766 (API only; Ctrl+C stops). For the Skelly Live page, use Skelly Live.cmd.', flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:

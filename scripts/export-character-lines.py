@@ -24,13 +24,18 @@ def render():
            'added to `APPROVED` in the source file. Until then it uses the shared reviewed',
            'catalog. Friendly Trick-or-Treater keeps the shared catalog, and jokes stay shared',
            'for every character.', '',
-           'Approved now: ' + (', '.join(NAMES[p] for p in sorted(c.APPROVED)) or '**none**') + '.', '']
-    for profile, title in NAMES.items():
+           'Approved now: ' + (', '.join(NAMES.get(p, p) for p in sorted(c.APPROVED)) or '**none**') + '.', '']
+    missing = set(c.LINES) - set(NAMES)
+    if missing:
+        raise SystemExit('Add a display name in NAMES for: ' + ', '.join(sorted(missing)))
+    for profile in c.LINES:
+        title = NAMES[profile]
         out += ['## ' + title + (' (approved)' if profile in c.APPROVED else ' (draft)'), '']
         for topic, label in TOPICS.items():
             out.append('**' + label + '**')
             out.append('')
-            out += ['- ' + line for line in c.LINES[profile][topic]]
+            first = c.FIRST_VISIT_ONLY.get(profile, frozenset()) if topic == c.GREETING else frozenset()
+            out += ['- ' + line + (' *(first hello of a visit only)*' if i in first else '') for i, line in enumerate(c.LINES[profile][topic])]
             out.append('')
     return '\n'.join(out).rstrip() + '\n'
 

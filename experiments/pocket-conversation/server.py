@@ -109,10 +109,7 @@ class Engines(companion.Engines):
             if text in lines:
                 return recordings.lookup_details(topic, lines.index(text), text)
         return None
-        for variant, line in enumerate(companion.REPLIES[card]):
-            if line == text:
-                return recordings.lookup_details(card, variant, text)
-        return None
+
     def __init__(self, pocket=False):
         super().__init__()
         self.eleven_voice = None  # This separate experiment is entirely local.
@@ -396,7 +393,7 @@ def main():
         engines.start()
         with ThreadingHTTPServer(('127.0.0.1', args.port), make_handler(engines, args.port, turns)) as server:
             server.daemon_threads = False
-            print(f'Ready: http://127.0.0.1:{args.port}/ — {engines.voice.label}.', flush=True)
+            print(f'Engines ready on http://127.0.0.1:{args.port} (API only) — {engines.voice.label}. For the Skelly Live page, use Skelly Live.cmd.', flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
