@@ -1,13 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'../experiments/pocket-conversation/chat.html'),'utf8'),source=fs.readFileSync(path.join(__dirname,'../experiments/pocket-conversation/chat-ui.js'),'utf8');
-const {CueSchedule,ConversationSession}=require('../experiments/pocket-conversation/chat-turn.js');
 function fixture({supported=true,mode}={}){
  const nodes=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(match=>[match[1],{disabled:false,checked:false,value:match[1]==='conversationMode'?'open':match[1]==='personality'?'friendly':match[1]==='tone'?'haunt-dry':match[1]==='voice'?'original':match[1]==='engine'?'local':match[1]==='sensitivity'?'0.025':'',textContent:''}]));
  const events={},mediaEvents={},windowEvents={},timers=new Map(),requests=[],calls=[];let next=0,turn,repeat;
  class Repeat{constructor({onChange}){repeat=this;this.state='idle';this.draw=onChange;}stop(){calls.push('discard');this.state='idle';this.draw();}}
  class Turn{constructor(options){turn=this;this.options=options;this.active=false;this.phase='idle';this.completed=0;this.generation=0;this.remaining=0;this.message='Ready';}async start(value,options){calls.push('start:'+value);this.startOptions=options;++this.generation;this.active=true;this.phase='requesting';this.capture={stream:{getAudioTracks:()=>[{label:'Laptop mic'}]}};this.options.onChange();}stop(){++this.generation;this.active=false;this.phase='idle';this.capture=null;this.replyText='';this.options.onLevel(0,0,'off');repeat.stop();this.options.onChange();}changed(){}}
  const document={hidden:false,getElementById:id=>{assert.ok(nodes[id],id);return nodes[id];},addEventListener:(name,fn)=>events[name]=fn};
- const window={crypto:{randomUUID:()=> 'browser-id-'+String(++next).padStart(16,'0')},isSecureContext:supported,MediaRecorder:{},AudioContext:supported?{}:null,AudioWorkletNode:supported?{}:null,SkellyTalkback:{RepeatBack:Repeat},SkellyTalkbackAuto:{wav(){},PcmCapture:class{}},SkellyAdaptiveMic:{gainManagedMedia:m=>m,AdaptiveSpeechGate:class{},normalizePhrase:s=>s},SkellyConversation:{Conversation:Turn,ConversationSession,ThinkingCue:class{},CueSchedule:class extends CueSchedule{constructor(){super({random:()=>0,now:()=>100000});}},decodeCue:value=>new Blob([value.audio]),readJSON:async response=>response.value},addEventListener:(name,fn)=>windowEvents[name]=fn};
+ const window={crypto:{randomUUID:()=> 'browser-id-'+String(++next).padStart(16,'0')},isSecureContext:supported,MediaRecorder:{},AudioContext:supported?{}:null,AudioWorkletNode:supported?{}:null,SkellyTalkback:{RepeatBack:Repeat},SkellyTalkbackAuto:{wav(){},PcmCapture:class{}},SkellyAdaptiveMic:{gainManagedMedia:m=>m,AdaptiveSpeechGate:class{},normalizePhrase:s=>s},SkellyConversation:{Conversation:Turn,ThinkingCue:class{},decodeCue:value=>new Blob([value.audio]),readJSON:async response=>response.value},addEventListener:(name,fn)=>windowEvents[name]=fn};
  vm.runInNewContext(source,{document,window,navigator:{mediaDevices:{getUserMedia(){calls.push('unexpected mic');},addEventListener:(name,fn)=>mediaEvents[name]=fn}},AbortController,fetch:(url,options)=>new Promise(resolve=>requests.push({url,options,resolve})),setTimeout:(fn,ms)=>{timers.set(++next,{fn,ms});return next;},clearTimeout:id=>timers.delete(id)});
  if(mode)nodes.conversationMode.value=mode; // as if the operator had already chosen it in Advanced
  return {nodes,document,events,windowEvents,mediaEvents,requests,calls,timers,turn,repeat};
@@ -82,40 +81,18 @@ test('personality choice is sent as an enum with a fresh session',async()=>{
 test('a catalog-only server cannot enable the conversational UI',async()=>{
  const p=fixture(),checking=p.nodes.check.onclick();p.requests[0].resolve({ok:true,value:{ready:true,token:'wrong-mode'}});await checking;assert.equal(p.nodes.talk.disabled,true);
 });
-test('readiness caches cues silently, and the explicit checkbox controls the next Talk',async()=>{
- const p=fixture({mode:'open'}),checking=p.nodes.check.onclick();p.requests[0].resolve({ok:true,value:{ready:true,token:'test-only',conversation:true,thinkingCuesReady:true}});
- await new Promise(resolve=>setImmediate(resolve));assert.equal(p.requests[1].url,'/api/thinking-cues');assert.deepEqual(p.calls,[]);
- p.requests[1].resolve({ok:true,value:{cues:[{id:'thinking',audio:'thinking'},{id:'moment',audio:'moment'},{id:'well',audio:'well'}]}});await checking;
- p.nodes.attending.checked=true;p.nodes.attending.onchange();p.nodes.thinkingCue.checked=true;p.nodes.talk.onclick();assert.equal(p.turn.startOptions.thinkingClip,null);assert.equal(p.nodes.thinkingCue.disabled,true);
- p.turn.stop();p.nodes.talk.onclick();assert.equal(p.turn.startOptions.thinkingClip.size,8);
- p.turn.stop();p.nodes.thinkingCue.checked=false;p.nodes.talk.onclick();assert.equal(p.turn.startOptions.thinkingClip,null);
-});
-
-test('hands-free is opt-in and starts short-gap turns only after attendance and Talk',async()=>{
- const p=fixture();assert.equal(p.nodes.handsFree.checked,false);await ready(p);p.nodes.handsFree.checked=true;p.nodes.handsFree.onchange();assert.equal(p.nodes.talk.textContent,'Start conversation');assert.deepEqual(p.calls,[]);
- try{p.nodes.talk.onclick();await Promise.resolve();assert.equal(p.turn.startOptions.noPause,true);assert.equal(p.nodes.handsFree.disabled,true);assert.equal(p.nodes.talk.disabled,true);}
- finally{p.nodes.stop.onclick();}
- assert.equal(p.turn.active,false);
-});
-
-test('preview playback is exclusive, stops before capture and cannot overlap an active turn',async()=>{
- const p=fixture();const stopped=[];for(const key of ['previewDry','previewCroaky','previewCrypt'])p.nodes[key].pause=()=>stopped.push(key);
- p.nodes.previewDry.onplay();assert.deepEqual(stopped,['previewCroaky','previewCrypt']);stopped.length=0;
- await ready(p);p.nodes.talk.onclick();assert.equal(stopped.length,3);stopped.length=0;p.nodes.previewDry.onplay();assert.equal(stopped.length,3);p.nodes.stop.onclick();
-});
-
 test('cloud configuration is checked locally while every new page defaults to local without permission',async()=>{
  const p=fixture({mode:'open'});assert.equal(p.nodes.brainMode.value,'local');assert.equal(p.nodes.engine.value,'local');assert.equal(p.nodes.cloudConsent.checked,false);assert.equal(p.nodes.cloudConsent.disabled,true);assert.deepEqual(p.requests,[]);assert.deepEqual(p.calls,[]);
  await ready(p,{cloud:{brain:true,voice:true}});assert.deepEqual(p.requests.map(r=>r.url),['/api/status']);assert.equal(p.nodes.cloudBrainOption.disabled,false);assert.equal(p.nodes.cloudVoiceOption.disabled,false);assert.equal(p.nodes.brainMode.value,'local');assert.equal(p.nodes.engine.value,'local');assert.equal(p.nodes.cloudConsent.checked,false);assert.equal(p.nodes.talk.disabled,false);
  assert.match(html,/raw microphone audio stays local/);assert.match(html,/Provider billing and retention terms apply/);assert.doesNotMatch(html,/id="cloudVoiceOption"[^>]*hidden/);
 });
 
-test('unconfigured and forged cloud selections cannot enable Talk or hands-free',async()=>{
+test('unconfigured and forged cloud selections cannot enable Talk',async()=>{
  const p=fixture();await ready(p,{elevenlabs:true});assert.equal(p.nodes.cloudBrainOption.disabled,true);assert.equal(p.nodes.cloudVoiceOption.disabled,true);
  for(const [brain,voice] of [['cloud','local'],['local','elevenlabs'],['forged','local'],['local','forged']]){
   p.nodes.brainMode.value=brain;p.nodes.engine.value=voice;p.nodes.cloudConsent.checked=true;p.nodes.cloudConsent.onchange();p.nodes.talk.onclick();assert.equal(p.nodes.talk.disabled,true);assert.ok(!p.calls.some(c=>c.startsWith('start:')));
  }
- p.nodes.handsFree.checked=true;p.nodes.handsFree.onchange();p.nodes.talk.onclick();assert.ok(!p.calls.some(c=>c.startsWith('start:')));assert.ok(p.requests.every(r=>r.url==='/api/status'));
+ p.nodes.talk.onclick();assert.ok(!p.calls.some(c=>c.startsWith('start:')));assert.ok(p.requests.every(r=>r.url==='/api/status'));
 });
 
 test('selected cloud services need per-chat permission and send explicit bounded mode headers',async()=>{
@@ -126,9 +103,9 @@ test('selected cloud services need per-chat permission and send explicit bounded
  p.nodes.stop.onclick();assert.equal(p.nodes.cloudConsent.checked,false);assert.equal(p.nodes.talk.disabled,true);
 });
 
-test('cloud voice uses normal playback and suppresses local thinking remarks',async()=>{
- const p=fixture({mode:'open'});await ready(p,{cloud:{brain:false,voice:true}});p.nodes.voice.value='deep';p.nodes.engine.value='elevenlabs';p.nodes.engine.onchange();p.nodes.cloudConsent.checked=true;p.nodes.cloudConsent.onchange();p.nodes.thinkingCue.checked=true;assert.equal(p.nodes.voice.value,'original');assert.equal(p.nodes.voice.disabled,true);assert.equal(p.nodes.tone.disabled,true);assert.equal(p.nodes.thinkingCue.disabled,true);assert.equal(p.nodes.cloudDelivery.disabled,false);
- p.nodes.talk.onclick();assert.equal(p.repeat.voice,'original');assert.equal(p.turn.startOptions.thinkingClip,null);p.turn.stop();p.nodes.talk.onclick();assert.equal(p.turn.startOptions.thinkingClip,null);p.nodes.stop.onclick();
+test('cloud voice uses normal playback and no local voice settings',async()=>{
+ const p=fixture({mode:'open'});await ready(p,{cloud:{brain:false,voice:true}});p.nodes.voice.value='deep';p.nodes.engine.value='elevenlabs';p.nodes.engine.onchange();p.nodes.cloudConsent.checked=true;p.nodes.cloudConsent.onchange();assert.equal(p.nodes.voice.value,'original');assert.equal(p.nodes.voice.disabled,true);assert.equal(p.nodes.tone.disabled,true);assert.equal(p.nodes.cloudDelivery.disabled,false);
+ p.nodes.talk.onclick();assert.equal(p.repeat.voice,'original');assert.equal(p.turn.startOptions,undefined);assert.ok(p.calls.includes('start:0.025'));p.nodes.stop.onclick();
 });
 
 test('cloud permission is cleared on new visitor, personality, service change, hidden page and Stop',async()=>{
@@ -153,7 +130,7 @@ test('cloud consent stays visible when needed, while irrelevant voice settings a
 });
 
 test('hybrid cloud conversation keeps local voice controls while local mode sends no cloud permission',async()=>{
- const p=fixture({mode:'open'});await ready(p,{cloud:{brain:true,voice:true}});p.nodes.brainMode.value='cloud';p.nodes.brainMode.onchange();p.nodes.cloudConsent.checked=true;p.nodes.cloudConsent.onchange();assert.equal(p.nodes.voice.disabled,false);assert.equal(p.nodes.tone.disabled,false);assert.equal(p.nodes.thinkingCue.disabled,false);assert.equal(p.nodes.cloudDelivery.disabled,true);
+ const p=fixture({mode:'open'});await ready(p,{cloud:{brain:true,voice:true}});p.nodes.brainMode.value='cloud';p.nodes.brainMode.onchange();p.nodes.cloudConsent.checked=true;p.nodes.cloudConsent.onchange();assert.equal(p.nodes.voice.disabled,false);assert.equal(p.nodes.tone.disabled,false);assert.equal(p.nodes.cloudDelivery.disabled,true);
  p.nodes.talk.onclick();const pending=p.turn.options.request(new Blob(['audio']),new AbortController().signal),request=p.requests.find(r=>r.url==='/api/reply');assert.equal(request.options.headers['X-Skelly-Voice'],'local');assert.equal(request.options.headers['X-Skelly-Brain'],'cloud');request.resolve({ok:true,value:{source:'pocket-haunt-dry',brainSource:'claude',responseMode:'generated'}});await pending;p.nodes.stop.onclick();p.nodes.brainMode.value='local';p.nodes.brainMode.onchange();p.nodes.talk.onclick();const local=p.turn.options.request(new Blob(['audio']),new AbortController().signal),localRequest=p.requests.filter(r=>r.url==='/api/reply').at(-1);assert.equal(localRequest.options.headers['X-Skelly-Brain'],'local');assert.equal(localRequest.options.headers['X-Skelly-Cloud-Consent'],undefined);localRequest.resolve({ok:true,value:{source:'pocket-haunt-dry',brainSource:'local',responseMode:'generated'}});await local;p.nodes.stop.onclick();
 });
 
