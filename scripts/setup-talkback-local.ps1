@@ -29,4 +29,4 @@ foreach ($talkbackFile in $talkbackFiles) {
     }
     if ($talkbackFile.Folder) { Expand-Archive -LiteralPath $talkbackTarget -DestinationPath (Join-Path $talkbackTools $talkbackFile.Folder) -Force }
 }
-Write-Host 'Verified local engines are ready. Nothing was started. See docs/local-halloween-conversation.md.'
+Write-Host 'Verified local engines are ready. Nothing was started. See docs/skelly-live-operator.md.'

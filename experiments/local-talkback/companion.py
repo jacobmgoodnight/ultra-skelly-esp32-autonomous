@@ -205,7 +205,9 @@ class Engines:
             return self.render_reply(1, 0, catalog_text(1, 0), voice, Path(folder))
 
 
-ASSETS = {'conversation.html', 'conversation.js', 'conversation-ui.js', 'style.css', 'talkback.js', 'talkback-auto.js'}
+# Shared Studio modules the Skelly Live page loads. The page itself is served by
+# pocket-conversation/server.py in conversation mode.
+ASSETS = {'style.css', 'audio.js', 'talkback.js', 'talkback-auto.js'}
 
 
 def make_handler(engines, port=8766):
@@ -328,7 +330,7 @@ def main():
                 'invalid_voice_id': 'ElevenLabs: voice ID format rejected; local voice is available.',
             }
             print(setup_message[engines.eleven_setup], flush=True)
-            print('Ready: http://127.0.0.1:8766/ — Ctrl+C stops the companion.', flush=True)
+            print('Engines ready on http://127.0.0.1:8766 (API only; Ctrl+C stops). For the Skelly Live page, use Skelly Live.cmd.', flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
