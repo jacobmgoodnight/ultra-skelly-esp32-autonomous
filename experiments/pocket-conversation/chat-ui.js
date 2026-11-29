@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const el=id=>document.getElementById(id);let turn,sessionRun,live,token='',selectedEngine='local',selectedBrain='local',selectedDelivery='natural',selectedConsent=false,selectedTone='haunt-dry',selectedConversation='family',familyCatalog=false,checking=false,checkGeneration=0,checkAbort,tick,session=window.crypto.randomUUID(),selectedPersonality='friendly',cues=[],cloud={brain:false,voice:false};
+  const el=id=>document.getElementById(id);let turn,live,token='',selectedEngine='local',selectedBrain='local',selectedDelivery='natural',selectedConsent=false,selectedTone='haunt-dry',selectedConversation='family',familyCatalog=false,checking=false,checkGeneration=0,checkAbort,tick,session=window.crypto.randomUUID(),selectedPersonality='friendly',cloud={brain:false,voice:false};
   // Cloud choices and permission are deliberately never restored from browser storage.
   el('brainMode').value=el('engine').value='local';el('cloudDelivery').value='natural';el('cloudConsent').checked=false;el('conversationMode').value='family';
   let liveLink=null,liveBusy=false;
@@ -11,7 +11,6 @@
     el('cloudPanel').hidden=!(brain||voice);el('cloudDeliveryField').hidden=!voice;el('localControls').hidden=voice;
     el('cloudDisclosure').textContent=brain||voice?'Raw microphone audio stays local. '+(brain?'Claude receives recognized speech and recent chat. ':'')+(voice?'ElevenLabs receives Skelly’s checked reply text. ':'')+'Shared names may be included. Provider billing and retention terms apply.':'Local mode keeps this conversation on your laptop.';
   }
-  const cueSchedule=new window.SkellyConversation.CueSchedule();
   const repeat=new window.SkellyTalkback.RepeatBack({media:navigator.mediaDevices,Recorder:window.MediaRecorder,onChange:()=>{draw();turn?.changed();}});
   turn=new window.SkellyConversation.Conversation({repeat,cue:new window.SkellyConversation.ThinkingCue(),
     captureFactory:()=>new window.SkellyTalkbackAuto.PcmCapture({media:window.SkellyAdaptiveMic.gainManagedMedia(navigator.mediaDevices),Context:window.AudioContext,WorkletNode:window.AudioWorkletNode,input:live?.input()||''}),
@@ -35,24 +34,21 @@
     }});
   function draw(){
     const supported=window.isSecureContext&&navigator.mediaDevices?.getUserMedia&&window.AudioContext&&window.AudioWorkletNode;
-    const busy=!!turn?.active||!!sessionRun?.active,remaining=turn?.remaining||0;
+    const busy=!!turn?.active,remaining=turn?.remaining||0;
     el('talk').disabled=!supported||!token||checking||busy||remaining>0||!el('attending').checked||!cloudAllowed()||!!(live&&(!live.ready()||live.testing()));
-    el('talk').textContent=el('handsFree').checked?'Start conversation':'Talk to Skelly';
-    el('check').disabled=checking||busy;el('personality').disabled=el('conversationMode').disabled=el('sensitivity').disabled=el('attending').disabled=el('quickTest').disabled=el('handsFree').disabled=busy;el('brainMode').disabled=el('engine').disabled=busy||el('conversationMode').value==='family';el('profileGuardian').disabled=el('profileStoryteller').disabled=el('conversationMode').value!=='family';
-    const cloudVoice=el('engine').value==='elevenlabs';el('tone').disabled=el('voice').disabled=busy||cloudVoice;el('cloudDelivery').disabled=busy||!cloudVoice;el('thinkingCue').disabled=busy||cloudVoice;el('cloudConsent').disabled=busy||!usingCloud();cloudDetails();
+    el('check').disabled=checking||busy;el('personality').disabled=el('conversationMode').disabled=el('sensitivity').disabled=el('attending').disabled=busy;el('brainMode').disabled=el('engine').disabled=busy||el('conversationMode').value==='family';el('profileGuardian').disabled=el('profileStoryteller').disabled=el('conversationMode').value!=='family';
+    const cloudVoice=el('engine').value==='elevenlabs';el('tone').disabled=el('voice').disabled=busy||cloudVoice;el('cloudDelivery').disabled=busy||!cloudVoice;el('cloudConsent').disabled=busy||!usingCloud();cloudDetails();
     el('forget').disabled=el('shutdown').disabled=!token||checking;
     if(liveLink){el('enableLive').disabled=liveBusy||busy||!el('isolated').checked||!!live?.testing();el('propName').disabled=el('isolated').disabled=liveBusy;}
-    el('status').textContent=sessionRun?.waiting?'Your turn is next. Microphone off for two seconds, then one quiet calibration second.':turn?.message||'Check the local engine, then choose Talk.';
+    el('status').textContent=turn?.message||'Check the local engine, then choose Talk.';
     const stream=turn?.capture?.stream||live?.testStream(),label=stream?.getAudioTracks?.()[0]?.label;
     el('mic').textContent=stream?'Microphone ON'+(label?' · '+label.slice(0,120):''):'Microphone OFF';
     el('reply').textContent=turn?.replyText||'';
     el('heard').textContent=turn?.heardText||'';
-    el('sessionStatus').textContent=sessionRun?.active?'Turn '+sessionRun.count+' of 6'+(sessionRun.waiting?' · your turn shortly.':'.'):el('handsFree').checked?'Up to six turns. Start when ready.':'One turn at a time.';
     el('pause').textContent=remaining?'Pause: '+remaining+' seconds before the next Talk. The microphone stays off.':'';
     if(live){const testPhase=live.testPhase();el('livePhase').textContent=['requesting','calibrating','listening','capturing'].includes(turn?.phase)||['requesting','recording','finishing'].includes(testPhase)?'Listening':turn?.phase==='thinking'?'Thinking':turn?.phase==='playing'||testPhase==='playing'?'Speaking':remaining?'Cooldown':'Idle';live.sync();}
     clearTimeout(tick);if(remaining&&!document.hidden)tick=setTimeout(draw,1000);
     if(!supported)el('service').textContent='Use desktop Chrome/Edge with microphone and Web Audio support.';
-    sessionRun?.observe();
   }
   el('check').onclick=async()=>{
     if(el('check').disabled)return;
@@ -70,29 +66,14 @@
       if(!cloud.brain)el('brainMode').value='local';if(!cloud.voice)el('engine').value='local';if(!usingCloud())el('cloudConsent').checked=false;
       el('cloudStatus').textContent='Optional cloud conversation: '+(cloud.brain?'configured':value.cloud?.brainIssue?'invalid or incomplete configuration; check optional cloud setup':'not configured')+'. Optional cloud voice: '+(cloud.voice?'configured':value.cloud?.voiceIssue?'invalid or incomplete configuration; check optional cloud setup':'not configured')+'. This checks local format only; no provider was contacted.';
       el('voiceSource').textContent='Local voice: '+(typeof value.voice==='string'?value.voice.slice(0,120):'older companion; restart it for voice details')+'. Conversation model: '+(typeof value.brain==='string'?value.brain.slice(0,100):'local')+(value.modelLoaded===false?' · currently stopped; the next local turn may reload it':'')+'. Chat memory stays in RAM until cleared or expired.';
-      cues=[];
-      if(value.thinkingCuesReady===true){
-        try{
-          const response=await fetch('/api/thinking-cues',{signal:abort.signal}),data=await window.SkellyConversation.readJSON(response,360000);
-          if(!response.ok||!Array.isArray(data.cues)||data.cues.length!==3||data.cues.map(c=>c.id).join(',')!=='thinking,moment,well')throw Error();
-          const clips=data.cues.map(window.SkellyConversation.decodeCue);
-          if(generation===checkGeneration)cues=clips;
-        }catch{}
-      }
-      if(generation===checkGeneration)el('cueStatus').textContent=cues.length?'Three variations ready. Used occasionally, with no overlapping speech.':'Thinking remarks unavailable; ordinary replies still work.';
     }catch{if(generation===checkGeneration){token='';familyCatalog=false;el('familyModeOption').disabled=true;el('familyStatus').textContent='Family mode unavailable: check the local companion.';cloud={brain:false,voice:false};el('cloudBrainOption').disabled=el('cloudVoiceOption').disabled=true;el('brainMode').value=el('engine').value='local';el('cloudConsent').checked=false;el('cloudStatus').textContent='Cloud availability could not be checked.';el('localVoiceReady').textContent='Local voice: unavailable until the companion is checked.';el('service').textContent='Companion is offline. Start it, then check the connection again.';}}
     finally{clearTimeout(timer);if(generation===checkGeneration){checking=false;checkAbort=null;draw();}}
   };
-  const previewIds=['previewDry','previewCroaky','previewCrypt'];
-  function stopPreviews(except=''){for(const id of previewIds)if(id!==except){el(id).pause?.();try{el(id).currentTime=0;}catch{}}}
-  for(const id of previewIds)el(id).onplay=()=>{if(turn.active||sessionRun?.active)stopPreviews();else stopPreviews(id);};
-  function takeTurn(handsFree=false){if(!cloudAllowed()||(live&&(!live.ready()||live.testing())))return Promise.reject(Error('Check your selected devices and services before talking.'));stopPreviews();selectedEngine=el('engine').value;selectedBrain=el('brainMode').value;selectedDelivery=el('cloudDelivery').value;selectedConsent=usingCloud()&&el('cloudConsent').checked;selectedPersonality=el('personality').value;selectedConversation=el('conversationMode').value;selectedTone=el('tone').value;repeat.voice=selectedEngine==='elevenlabs'?'original':el('voice').value;if(live)repeat.sink=live.output();const thinkingClip=cueSchedule.choose(cues,!live&&el('thinkingCue').checked&&selectedEngine==='local');return turn.start(Number(el('sensitivity').value),{noPause:!live&&(handsFree||el('quickTest').checked),thinkingClip});}
-  sessionRun=new window.SkellyConversation.ConversationSession({turn,startTurn:()=>takeTurn(true),mayListen:()=>!!token&&el('attending').checked&&el('handsFree').checked&&!document.hidden&&!checking&&cloudAllowed()&&(!live||(live.ready()&&!live.testing())),
-    onEnd:(message,preserve)=>{const reply=turn.replyText,heard=turn.heardText;if(!preserve)forgetMemory();turn.stop(message);if(preserve){turn.replyText=reply;turn.heardText=heard;}draw();},onChange:draw});
-  el('talk').onclick=()=>{if(!el('talk').disabled){if(el('handsFree').checked)sessionRun.begin();else void takeTurn().catch(error=>turn.stop(error.message));}};
+  function takeTurn(){if(!cloudAllowed()||(live&&(!live.ready()||live.testing())))return Promise.reject(Error('Check your selected devices and services before talking.'));selectedEngine=el('engine').value;selectedBrain=el('brainMode').value;selectedDelivery=el('cloudDelivery').value;selectedConsent=usingCloud()&&el('cloudConsent').checked;selectedPersonality=el('personality').value;selectedConversation=el('conversationMode').value;selectedTone=el('tone').value;repeat.voice=selectedEngine==='elevenlabs'?'original':el('voice').value;if(live)repeat.sink=live.output();return turn.start(Number(el('sensitivity').value));}
+  el('talk').onclick=()=>{if(!el('talk').disabled)void takeTurn().catch(error=>turn.stop(error.message));};
   function forgetMemory(){const previous=session;session=window.crypto.randomUUID();el('cloudConsent').checked=false;selectedConsent=false;if(token)void fetch('/api/forget',{method:'POST',headers:{'X-Skelly-Token':token,'X-Skelly-Session':previous},keepalive:true}).catch(()=>{});}
-  function stop(forget=false){if(liveBusy)liveLink?.cancel();sessionRun.stop();live?.stop();stopPreviews();if(forget)forgetMemory();else{el('cloudConsent').checked=false;selectedConsent=false;}++checkGeneration;checking=false;checkAbort?.abort();checkAbort=null;turn.stop(forget?'New visit. Microphone off.':'Paused. Your visit is still here; microphone off.');draw();}
-  el('stop').onclick=()=>stop();el('forget').onclick=()=>stop(true);el('personality').onchange=()=>{stop(true);turn.message='New personality, fresh visit. Microphone off.';draw();};el('attending').onchange=el('handsFree').onchange=el('cloudConsent').onchange=draw;
+  function stop(forget=false){if(liveBusy)liveLink?.cancel();live?.stop();if(forget)forgetMemory();else{el('cloudConsent').checked=false;selectedConsent=false;}++checkGeneration;checking=false;checkAbort?.abort();checkAbort=null;turn.stop(forget?'New visit. Microphone off.':'Paused. Your visit is still here; microphone off.');draw();}
+  el('stop').onclick=()=>stop();el('forget').onclick=()=>stop(true);el('personality').onchange=()=>{stop(true);turn.message='New personality, fresh visit. Microphone off.';draw();};el('attending').onchange=el('cloudConsent').onchange=draw;
   el('conversationMode').onchange=()=>{stop(true);if(el('conversationMode').value==='family')el('brainMode').value=el('engine').value='local';else if(!['friendly','mischief'].includes(el('personality').value))el('personality').value='friendly';turn.message='Reply mode changed. Start a fresh visit.';draw();};
   el('brainMode').onchange=el('engine').onchange=()=>{stop(true);if(el('engine').value==='elevenlabs')el('voice').value='original';turn.message='Service changed. Start a fresh visit and allow cloud use if selected.';draw();};
   el('shutdown').onclick=async()=>{
@@ -101,10 +82,9 @@
     catch{el('service').textContent='Could not confirm companion shutdown. Choose Stop and exit in the Skelly Live launcher, then restart it.';}
   };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop(true);else draw();});window.addEventListener('pagehide',()=>stop(true));
-  navigator.mediaDevices?.addEventListener?.('devicechange',()=>{live?.changed();if(turn.active||sessionRun.active){stop(true);turn.message='Audio devices changed. Check Windows input/output settings before another turn.';draw();}});
+  navigator.mediaDevices?.addEventListener?.('devicechange',()=>{live?.changed();if(turn.active){stop(true);turn.message='Audio devices changed. Check Windows input/output settings before another turn.';draw();}});
   if(window.SkellyLiveDevices){
-    live=window.SkellyLiveDevices.create({media:navigator.mediaDevices,RepeatBack:window.SkellyTalkback.RepeatBack,Recorder:window.MediaRecorder,storage:window.localStorage,nodes:Object.fromEntries(['enableDevices','inputDevice','outputDevice','deviceStatus','testRecording','testPlayback'].map(id=>[id,el(id)])),onChange:draw,onPlayback:()=>{turn.cooldownUntil=Math.max(turn.cooldownUntil,Date.now()+60000);draw();},mayPlay:()=>el('attending').checked,isBusy:()=>!!turn.active||!!sessionRun.active||turn.remaining>0,outputSupported:!!window.HTMLMediaElement?.prototype?.setSinkId});
-    el('thinkingCue').checked=el('quickTest').checked=el('handsFree').checked=false;el('thinkingCue').closest('label').hidden=true;el('quickTest').closest('label').hidden=true;el('handsFree').closest('label').hidden=true;el('previewDry').closest('details').hidden=true;el('sessionStatus').hidden=el('cueStatus').hidden=true;
+    live=window.SkellyLiveDevices.create({media:navigator.mediaDevices,RepeatBack:window.SkellyTalkback.RepeatBack,Recorder:window.MediaRecorder,storage:window.localStorage,nodes:Object.fromEntries(['enableDevices','inputDevice','outputDevice','deviceStatus','testRecording','testPlayback'].map(id=>[id,el(id)])),onChange:draw,onPlayback:()=>{turn.cooldownUntil=Math.max(turn.cooldownUntil,Date.now()+60000);draw();},mayPlay:()=>el('attending').checked,isBusy:()=>!!turn.active||turn.remaining>0,outputSupported:!!window.HTMLMediaElement?.prototype?.setSinkId});
     if(window.SkellyTalkback.LiveLink&&window.SkellyAudio?.frame&&navigator.bluetooth&&window.isSecureContext){
       liveLink=new window.SkellyTalkback.LiveLink(navigator.bluetooth,window.SkellyAudio.frame,{onChange:message=>{el('liveStatus').textContent=message;}});
       el('isolated').onchange=()=>{if(liveBusy&&!el('isolated').checked)liveLink.cancel();draw();};
