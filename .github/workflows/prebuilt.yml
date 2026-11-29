@@ -32,10 +32,10 @@ jobs:
             sketch: Universal
             script: prepare-universal.cjs
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - uses: arduino/setup-arduino-cli@v2
@@ -52,7 +52,7 @@ jobs:
       - name: Package version and hashes
         run: |
           python scripts/package-prebuilt.py --source .skelly-build/prebuilt/${{ matrix.sketch }}/${{ matrix.sketch }}.ino --binary .skelly-build/prebuilt/binaries/${{ matrix.sketch }}.ino.merged.bin --output .skelly-build/prebuilt/package --revision "$(git rev-parse HEAD)" --profile ${{ matrix.profile }} --device ${{ matrix.device }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: .skelly-build/prebuilt/package/
@@ -61,13 +61,13 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: '*-usb-preview'
           path: .skelly-build/packages
@@ -78,7 +78,7 @@ jobs:
         with:
           source: ./
           destination: ./_site
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
   deploy:
@@ -101,6 +101,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: test "$(gh api repos/${{ github.repository }}/commits/main --jq .sha)" = "$EXPECTED_SHA"
-      - uses: actions/configure-pages@v5
-      - uses: actions/deploy-pages@v4
+      - uses: actions/configure-pages@v6
+      - uses: actions/deploy-pages@v5
         id: deployment
