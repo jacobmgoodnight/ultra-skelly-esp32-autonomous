@@ -35,7 +35,44 @@
       if(changedModel)message('Warning: loaded settings change the selected device model to '+(scene.profile.config.deviceId==='skelly12'?'2026 12-foot — Experimental / Not Hardware Tested.':'6.5-foot Ultra Skelly v2.'));
     }
     function wireKey(program){return JSON.stringify(window.SkellyRuntime.encode(program.scenes,program.rotate,g.validate,program.random));}
+    function review(detailsId,bodyId,proposal){
+      const details=el(detailsId),body=el(bodyId);
+      body.replaceChildren();
+      details.hidden=true;
+      if(!verified||!proposal.scenes.length){details.open=false;return;}
+      let sections;
+      try{sections=m.programChanges(verified.program,proposal,window.SkellyRuntime,g);}
+      catch{
+        body.append(make('p','This setup cannot be compared yet. Check the settings and device model.'));
+        details.hidden=false;return;
+      }
+      details.hidden=!sections.length;
+      if(!sections.length)details.open=false;
+      for(const {title,rows} of sections){
+        const table=make('table'),caption=make('caption',title),head=make('tr');
+        for(const key of ['Setting','Last read','After save'])head.append(make('th',key));
+        table.append(caption,head);
+        for(const row of rows){
+          const tr=make('tr');
+          row.forEach((v,i)=>tr.append(make(i?'td':'th',v)));
+          table.append(tr);
+        }
+        body.append(table);
+      }
+    }
     function renderDevice(){
+      const count=library.value.scenes.length,collection=el('collectionSave');
+      if(count>1&&collection.dataset.multiple!=='true')collection.open=true;
+      if(!count)collection.open=false;
+      collection.dataset.multiple=String(count>1);
+      el('collectionTitle').textContent=count?'Save scene collection · '+count+' in library':'Save a scene collection';
+      const existing=verified?.program.scenes.length;
+      el('controllerRoutineHelp').dataset.replacement=String(existing>1);
+      el('controllerRoutineHelp').textContent=existing>1?
+        'Saving this routine replaces all '+existing+' scenes on the ESP32. To save multiple scenes, review the library and use Save scene collection.':
+        'Save this routine sends only the current editor settings to the ESP32.';
+      review('reviewRoutine','routineDiff',window.SkellyRuntime.routine(g.readConfig()));
+      review('reviewScenes','collectionDiff',library.program());
       let text=!usbPort?'Editing locally · connect and read to compare ESP32 settings':'Editing locally · read saved settings to compare with ESP32';
       let tone='info';
       if(verified){
@@ -145,7 +182,7 @@
     el('draftRestore').onclick=async()=>{if(!await confirmReplace('Restore the previous draft?'))return;const saved=recovery;recovery=null;el('draftRecovery').hidden=true;el('draftTopNotice').hidden=true;applyEditor(saved.current,null);baseline=saved.baseline;pendingNew=saved.pendingNew;
       if(saved.editing!==null&&m.editorKey(library.value.scenes[saved.editing])===saved.sceneKey)library.editing=saved.editing;renderLibrary();saveDraft();message('Editor draft restored. Saved scenes and ESP32 settings are unchanged.');};
     el('draftDiscard').onclick=()=>{recovery=null;el('draftRecovery').hidden=true;el('draftTopNotice').hidden=true;clearDraft();renderEditor();};
-    el('sceneSave').onclick=()=>{try{library.add(entry());previewName=library.value.scenes[library.editing].name;const saved=persist();pendingNew=false;checkpoint();renderLibrary();message(saved?'New scene saved in this browser. Use Save scenes below to send it to the ESP32.':'New scene is available this session only. Export a copy before closing.');}catch(e){message(e.message);}};
+    el('sceneSave').onclick=()=>{try{library.add(entry());previewName=library.value.scenes[library.editing].name;const saved=persist();pendingNew=false;checkpoint();renderLibrary();message(saved?'New scene saved in this browser. Use Save scene collection to send it to the ESP32.':'New scene is available this session only. Export a copy before closing.');}catch(e){message(e.message);}};
     el('sceneUpdate').onclick=()=>{try{library.update(entry());previewName=library.value.scenes[library.editing].name;const saved=persist();pendingNew=false;checkpoint();renderLibrary();message(saved?'Scene updated in this browser. It has not been sent to the ESP32.':'Scene updated for this session only. Export a copy before closing.');}catch(e){message(e.message);}};
     el('sceneRevert').onclick=async()=>{if(await confirmReplace('Revert editor changes?')){const pending=pendingNew;applyEditor(baseline,library.editing);pendingNew=pending;renderEditor();}};
     el('sceneUndo').onclick=()=>{if(library.undo()){pendingNew=library.editing===null;if(library.editing!==null)baseline=library.value.scenes[library.editing];persist();renderLibrary();message('Last library change undone. The ESP32 is unchanged.');}};
@@ -153,7 +190,7 @@
       try{
         const starting=m.starter(button.dataset.sceneStarter,g,g.readConfig());
         if(el('sceneStarterScope').value==='complete'){
-          if(await confirmReplace('Start a new '+starting.name+' scene?')){applyEditor(starting);message('Starting point loaded. Customize above, then Save as new.');}
+          if(await confirmReplace('Start a new '+starting.name+' scene?')){applyEditor(starting);message('Starting point loaded. Customize above, then save it to the library.');}
         }else{
           const config=window.SkellyLooks.appearance(g.readConfig(),starting.profile.config),errors=g.validate(config);
           if(errors.length)throw Error(errors.join(' '));g.writeConfig(config);message(starting.name+' eyes and lights applied to the current editor. Update or save the scene to keep them.');

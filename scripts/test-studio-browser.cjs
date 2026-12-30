@@ -56,7 +56,7 @@ async function main(){
   const url='http://127.0.0.1:'+server.address().port;
   let browser;
   try{
-    browser=await chromium.launch({headless:true,...(process.env.SKELLY_BROWSER_CHANNEL?{channel:process.env.SKELLY_BROWSER_CHANNEL}:{})});
+    browser=await chromium.launch({headless:true,args:process.env.SKELLY_REQUIRE_WEBGL?['--enable-unsafe-swiftshader']:[],...(process.env.SKELLY_BROWSER_CHANNEL?{channel:process.env.SKELLY_BROWSER_CHANNEL}:{})});
     async function run(name,fn,{width=1440,height=1000,unsupported=false}={}){
       const context=await browser.newContext({viewport:{width,height},hasTouch:width<=768,reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
       page.on('pageerror',e=>errors.push(e.message));
@@ -353,6 +353,7 @@ async function main(){
     await run('recovery · unsupported USB browser retains offline editing and source export',async(page,context)=>{
       assert.equal(await page.locator('#controllerConnect').isDisabled(),true);assert.match(await page.locator('#controllerMessage').textContent(),/desktop Chrome or Edge/);
       await context.setOffline(true);await page.locator('[data-preset="subtle"]').click();await nav(page,'#finish');
+      await page.locator('#developerOptions > summary').click();
       const pending=page.waitForEvent('download');await page.locator('#download').click();const download=await pending;
       const source=fs.readFileSync(await download.path(),'utf8');assert.match(source,/const bool HEAD_ENABLED = true/);assert.match(source,/#include <BLEDevice.h>/);
     },{unsupported:true});
@@ -368,6 +369,121 @@ async function main(){
       assert.equal(await page.evaluate(()=>mockUsb.commands.filter(c=>c.startsWith('SKELLY CFG COMMIT')).length),3);
     });
 
+    await run('3D rehearsal · offline controls, lights and motion never modify settings or open a port',async(page,context)=>{
+      await nav(page,'#finish');
+      await page.waitForFunction(()=>!document.getElementById('rigControls').disabled||document.getElementById('rigStage').hidden);
+      if(await page.locator('#rigStage').isHidden()){
+        assert.match(await page.locator('#rigStatus').textContent(),/unavailable/);
+        if(process.env.SKELLY_REQUIRE_WEBGL)throw Error('WebGL2 required for this run');
+        return;
+      }
+      await context.setOffline(true);
+      const snapshot=()=>page.evaluate(()=>JSON.stringify(SkellyStudioGenerator.readConfig()));
+      const before=await snapshot();
+      await page.waitForFunction(()=>document.querySelector('.rig-eye img').getAttribute('src')?.endsWith('icon_1.png'));
+      const shot=async()=>page.locator('#rigCanvas').screenshot();
+      const rest=await shot();
+      await page.locator('#rigExpand').click();
+      assert.equal(await page.locator('#rigDialog #rigCanvas').count(),1);
+      await page.locator('#rigAngle').fill('32');
+      await page.locator('#rigDialog').screenshot({path:path.join(artifacts,'expanded-rehearsal.png')});
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(()=>document.querySelector('#finish #rigCanvas'));
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'rigExpand');
+      await page.locator('#rigAngle').fill('-12');
+      await page.locator('#rigPlay').click();
+      await page.waitForFunction(()=>Number(document.querySelector('#rigTime').value)>56);
+      await page.locator('#rigPlay').click();
+      await page.locator('#rigTime').fill('69');
+      assert.notDeepEqual(await shot(),rest);
+      await page.locator('#rigView').click();
+      assert.equal(await page.locator('#rigView').textContent(),'Portrait');
+      await page.locator('#rigSpeed').selectOption('30');
+      await page.locator('#rigNext').click();
+      await page.waitForFunction(()=>document.querySelector('#rigPlay').textContent==='Pause');
+      await page.locator('#rigReset').click();
+      await page.waitForFunction(()=>document.querySelector('#rigClock').textContent==='0:00');
+      assert.equal(await snapshot(),before);
+      await page.evaluate(()=>SkellyStudioGenerator.writeConfig({lightsEnabled:true,lightRotation:true,lightPalettes:[1,3],eyesEnabled:true,eyeChoices:[1,5],eyesMin:35,eyesMax:35}));
+      const rotated=await snapshot();
+      await page.locator('#rigEye').click();
+      await page.waitForFunction(()=>document.querySelector('#rigAction').textContent.includes('Red iris'));
+      await page.locator('#rigPalette').click();
+      await page.waitForFunction(()=>document.querySelector('#rigAction').textContent.includes('Ember'));
+      assert.equal(await snapshot(),rotated);
+      await page.locator('#headMin').fill('1');
+      assert.ok(await page.locator('#rigPlay').isDisabled());
+      assert.equal(await page.evaluate(()=>mockUsb.opens),0);
+    });
+    await run('WebGL unavailable · editing, timing and saving remain available',async page=>{
+      await page.addInitScript(()=>{
+        const original=HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext=function(type,...args){
+          return type==='webgl2'?null:original.call(this,type,...args);
+        };
+      });
+      await page.reload();
+      await page.waitForFunction(()=>document.getElementById('rigStage').hidden);
+      assert.ok(await page.locator('#rigExpand').isDisabled());
+      await page.locator('[data-preset="subtle"]').click();
+      assert.match(await page.locator('#headSummary').textContent(),/60–120/);
+      await connect(page);await save(page);
+    });
+    await run('lighting shortcuts · invalid hex, swap, linked colors, shared brightness and rotation',async page=>{
+      await nav(page,'#lighting');
+      await page.locator('[data-palette="haunted"]').click();
+      await page.locator('#headHex').fill('#wrong');
+      assert.equal(await page.locator('#headColor').inputValue(),'#00e6cc');
+      await page.locator('#headHex').fill('1a2b3c');
+      assert.equal(await page.locator('#headColor').inputValue(),'#1a2b3c');
+      await page.locator('#swapColors').click();
+      assert.equal(await page.locator('#torsoHex').inputValue(),'#1A2B3C');
+      await page.locator('#linkLightColors').check();
+      await page.locator('#torsoHex').fill('#ffeedd');
+      assert.equal(await page.locator('#headColor').inputValue(),'#ffeedd');
+      assert.ok(await page.locator('#swapColors').isDisabled());
+      await page.locator('#bothBrightness').fill('119');
+      for(const k of ['torso','head'])assert.equal(await page.locator('#'+k+'Brightness').inputValue(),'119');
+      await page.locator('#headBrightness').fill('50');
+      assert.equal(await page.locator('#bothValue').textContent(),'Mixed');
+      await page.locator('#lightingMode').selectOption('rotate');
+      assert.ok(await page.locator('#swapColors').isHidden());
+      assert.ok(await page.locator('#headHex').isHidden());
+      await noOverflow(page);
+      assert.equal(await page.evaluate(()=>mockUsb.opens),0);
+    },{width:390,height:844});
+    await run('review changes · read, compare both destinations, reconnect and clear stale details',async page=>{
+      await connect(page);
+      await page.evaluate(()=>{
+        const g=SkellyStudioGenerator;
+        mockUsb.words=SkellyRuntime.encode(['Porch','Gate'].map(name=>({name,seconds:180,config:g.DEFAULTS})),true,g.validate);
+      });
+      await page.locator('#controllerRead').click();await message(page,/Read 2/);
+      assert.ok(await page.locator('#controllerScenes').isVisible());
+      assert.match(await page.locator('#controllerRoutineHelp').textContent(),/replaces all 2/);
+      await page.locator('#headMin').fill('45');
+      await page.locator('#reviewRoutine > summary').click();
+      const rows=page.locator('#routineDiff tr');
+      assert.ok(await rows.filter({hasText:/Head min35 s45 s/}).count());
+      assert.match(await page.locator('#routineDiff').textContent(),/GateRemoved/);
+      assert.ok(await page.locator('#reviewScenes').isHidden());
+      await page.locator('#scenes > summary').click();
+      await page.locator('#sceneUpdate').click();
+      await page.locator('#reviewScenes > summary').click();
+      assert.match(await page.locator('#collectionDiff').textContent(),/Head min35 s45 s/);
+      assert.doesNotMatch(await page.locator('#collectionDiff').textContent(),/GateRemoved/);
+      await noOverflow(page);
+      await page.locator('#saveHeading').evaluate(node=>node.parentElement.scrollIntoView({block:'center',behavior:'instant'}));
+      await page.locator('#saveHeading').locator('..').screenshot({path:path.join(artifacts,'review-replacement.png'),style:'.studio-nav,.skip-link{visibility:hidden!important}'});
+      await page.locator('#controllerConsent').check();
+      await page.locator('#controllerDisconnect').click();
+      await page.waitForFunction(()=>document.querySelector('#reviewRoutine').hidden);
+      assert.equal(await page.locator('#controllerConsent').isChecked(),false);
+      await connect(page);
+      assert.equal(await page.locator('#reviewRoutine').isHidden(),true);
+      assert.equal(await page.locator('#collectionDiff').textContent(),'');
+      assert.equal(await page.evaluate(()=>mockUsb.writes),0);
+    },{width:390,height:844});
     await run('experimental model · setup links follow selection without opening a device',async page=>{
       await page.goto(url+'/studio/#advanced');await page.getByText('Experimental device compatibility',{exact:true}).click();await page.locator('#deviceId').selectOption('skelly12');
       assert.match(await page.locator('[data-browser-install]').getAttribute('href'),/device=skelly12/);assert.equal(await page.locator('#mouth').isVisible(),false);

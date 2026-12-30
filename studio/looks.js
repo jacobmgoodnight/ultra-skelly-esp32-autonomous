@@ -40,8 +40,48 @@
         input.setAttribute('aria-label','Choose '+name(id,c)+' · eye '+id);
       }
     }
+    // These shortcuts use the existing color/brightness inputs. They never edit
+    // the staged palette dialog, adjust a motor field or write a controller.
+    function applyLightFields(values){
+      for(const [key,value] of Object.entries(values))el(key).value=value;
+      el(Object.keys(values)[0]).dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    el('swapColors').onclick=()=>{
+      const c=g.readConfig();
+      if(c.lightRotation||c.deviceId==='skelly12'||el('linkLightColors').checked)return;
+      applyLightFields({torsoColor:c.headColor,headColor:c.torsoColor});
+    };
+    el('bothBrightness').oninput=()=>{
+      if(g.readConfig().deviceId==='skelly12')return;
+      const value=el('bothBrightness').value;
+      applyLightFields({torsoBrightness:value,headBrightness:value});
+    };
+    for(const part of ['torso','head']){
+      const field=el(part+'Hex'),picker=el(part+'Color');
+      const revert=()=>{field.value=picker.value.toUpperCase();field.removeAttribute('aria-invalid');};
+      field.oninput=()=>{
+        const hex=field.value.trim().replace(/^#/,'');
+        if(!/^[a-f\d]{6}$/i.test(hex)){field.setAttribute('aria-invalid','true');return;}
+        if(!picker.disabled)applyLightFields({[picker.id]:'#'+hex});
+      };
+      field.onblur=revert;
+      field.onkeydown=e=>{if(e.key==='Escape'||e.key==='Enter'){revert();field.blur();}};
+    }
     function render(){
       const c=g.readConfig(),experimental=c.deviceId==='skelly12';
+      el('lightTools').hidden=experimental;
+      el('swapColors').hidden=c.lightRotation;
+      el('swapColors').disabled=el('linkLightColors').checked||c.torsoColor===c.headColor;
+      const shared=c.torsoBrightness===c.headBrightness;
+      el('bothBrightness').value=Math.round((c.torsoBrightness+c.headBrightness)/2);
+      el('bothValue').textContent=shared?Math.round(c.torsoBrightness/255*100)+'%':'Mixed';
+      el('bothBrightness').setAttribute('aria-valuetext',shared?el('bothValue').textContent:'Mixed. Adjust to set both lights equally.');
+      for(const part of ['torso','head']){
+        const field=el(part+'Hex');
+        field.value=c[part+'Color'].toUpperCase();
+        field.disabled=el(part+'Color').disabled;
+        field.removeAttribute('aria-invalid');
+      }
       const moving=c.lightsEnabled&&(c.torsoEffect!==1||(!experimental&&c.headEffect!==1));
       const active=!document.hidden&&!reduced.matches&&!paused;
       const first=c.lightPalettes[0]??0;

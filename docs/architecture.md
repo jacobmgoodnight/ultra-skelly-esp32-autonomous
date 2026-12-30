@@ -82,7 +82,7 @@ Escape or loading another config discards it. The saved-sequence strip reads onl
 the saved library. Nearby controller comparison still requires acknowledged
 read-back and clears on disconnect.
 
-Effect previews animate only the Your Skelly lighting swatch opacity, without covering
+The small Your Skelly effect samples animate swatch opacity without covering
 color inputs, mutating RGB/config values or sending commands. They run by default
 with a local Pause/Resume control. Channel brightness and increasing UI speed affect an explicitly
 illustrative sample; no physical effect-period mapping is established. Browser
@@ -93,11 +93,29 @@ alt text together through `showEyePreview`; `looks.js` supplies model-specific
 names without maintaining a second preview selection. The removed Look panel has
 no remaining DOM dependencies.
 
+The independent 3D rehearsal reads validated editor settings and samples movement
+requests from Studio. It spaces them out for illustration and adds a first example
+for enabled actions outside the chart. The player uses simulated time for joint
+poses, eyes and palette selection and wall time for light effects. It never
+schedules an actuator or opens a port. It does not model clock windows, idle
+breaks, actual audio, precise motor paths or the firmware's dispatch order.
+The local WebGL 2 renderer uses an [attributed compressed mesh](../studio/images/rehearsal/README.md),
+a shared head/eye transform and separate jaw and arm joints. The same viewer can
+move into a dialog. Hidden or offscreen viewers stop drawing. The editor and
+timing chart remain available without 3D. Hex inputs, color swapping and shared
+brightness update existing settings without adding firmware fields.
+
 Connect & save groups everyday connection, explicit read and save. A small workflow
 view recommends the next action without adding a mandatory read or confirmation.
 The Verified milestone requires matching read-back after an explicit save; editing
 that program or changing USB ports clears its applicability. The existing scene
-comparison remains beside Save. Explicit operation results scroll into view below
+comparison remains beside Save. The routine and collection reviews compare the
+last verified read against each proposed program normalized through the USB
+encoder and decoder. They share the current port's comparison lifetime and add
+no serial commands. A routine replaces the entire program with a single scene.
+A collection excludes unsaved editor changes. After a write, Studio checks both
+the returned CRC and every word against the transmitted program.
+Explicit operation results scroll into view below
 sticky navigation; background polling never scrolls or replaces those messages.
 
 `scripts/sync-template.cjs` generates `studio/template.js` from the canonical sketch,

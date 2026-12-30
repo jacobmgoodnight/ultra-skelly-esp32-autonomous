@@ -664,7 +664,7 @@
       timeline.appendChild(element);
     }
     const experimental=deviceFor(c).experimental;
-    byId('firstRunIntro').textContent=experimental?'Start with head only, at least 90 seconds between requests. Duration is unmeasured; keep the first test attended.':'Choose Subtle for a spooky head turn every 1–2 minutes. No wiring to the prop is needed.';
+    byId('firstRunIntro').textContent=experimental?'Start with head only, at least 90 seconds between requests. Duration is unmeasured; keep the first test attended.':'Normal starts with head turns and occasional arm movement. Choose Subtle for head only.';
     byId('firstRunDevice').textContent=experimental?'2026 app-controlled 12-foot model only. Experimental — Not Hardware Tested. Use an original ESP32-WROOM.':'Use a 6.5-foot Ultra Skelly v2 and an original ESP32-WROOM. Other models are unverified.';
     byId('firstRunExtras').textContent=experimental?'After a visual head test passes, test optional eyes and chest lighting separately. Audio and other body motors stay disabled.':'Add arm, torso, eyes or lighting to make the routine your own.';
     for(const node of document.querySelectorAll('.preset small, [data-scene-starter] small, [data-scene-starter] span')){
