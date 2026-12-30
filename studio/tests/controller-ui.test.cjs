@@ -157,6 +157,19 @@ test('everyday workflow is grouped; optional collections and technical details s
  assert.match(html, /Edits above stay in this browser until you save to the ESP32/);
 });
 
+test('a disconnect while reviewing a read cannot resurrect a previous controller snapshot',async()=>{
+ const p=page();try{
+  await p.nodes.controllerConnect.onclick();
+  p.nodes.controllerConsent.checked=true;
+  p.window.SkellyScenes.loadProgram=async()=>{await p.session.disconnect();return false;};
+  await p.nodes.controllerRead.onclick();
+  assert.equal(p.records.length,0);
+  assert.equal(p.nodes.controllerConsent.checked,false);
+  assert.match(p.nodes.controllerMessage.textContent,/USB disconnected/);
+  assert.equal(p.nodes.controllerStepConnect['aria-current'],'step');
+ }finally{await p.close();}
+});
+
 test('recovery guidance takes precedence over an older verified save',()=>{
  const state={port:{},identified:true,capable:true,tone:'error',message:'Save was not verified. Read saved settings before trying again.'};
  assert.equal(stateApi.workflowView(state,{verified:true,reviewed:true}).action,'controllerRead');

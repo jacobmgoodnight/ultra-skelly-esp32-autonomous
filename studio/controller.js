@@ -14,6 +14,7 @@
     function render(){
       const view=window.SkellyControllerState.connectionView(state),port=!!session.port;
       if(reviewedPort!==session.port){reviewedPort=null;verifiedSave=null;}
+      if(!port&&previousUsb==='ready')el('controllerConsent').checked=false;
       window.SkellyScenes.usbState?.(session.port);
       text('controllerUsb',view.usb);el('controllerUsb').dataset.state=view.usbTone;
       text('controllerSkelly',view.skelly);el('controllerSkelly').dataset.state=view.skellyTone;
@@ -38,7 +39,7 @@
       el('controllerScenes').disabled||=!window.SkellyScenes.snapshot().scenes.length;
       let verified=false;
       if(verifiedSave)try{
-        const program=verifiedSave.kind==='scenes'?window.SkellyScenes.program():{scenes:[{name:'My routine',seconds:600,config:g.readConfig()}],rotate:false};
+        const program=verifiedSave.kind==='scenes'?window.SkellyScenes.program():r.routine(g.readConfig());
         verified=JSON.stringify(r.encode(program.scenes,program.rotate,g.validate,program.random))===verifiedSave.words;
       }catch{/* An invalid draft cannot match the last verified save. */}
       const workflow=window.SkellyControllerState.workflowView(state,{supported:!!navigator.serial,reviewed:reviewedPort===session.port&&port,verified,valid:!g.validate(g.readConfig()).length,consent:el('controllerConsent').checked,activeStep});
@@ -98,13 +99,17 @@
       await state.identify();
     });
     el('controllerIdentify').onclick=()=>run('Connect',()=>state.identify());
-    el('controllerDisconnect').onclick=()=>run('Connect',async()=>{await session.disconnect();state.say('USB disconnected. Your saved routine runs without the computer.');});
+    el('controllerDisconnect').onclick=()=>run('Connect',async()=>{await session.disconnect();state.say('USB disconnected. Keep the ESP32 powered to run your saved routine.');});
     el('controllerStatus').onclick=()=>run(null,async()=>{
       const ok=await state.refreshStatus();if(!session.port)return;
       state.say(ok?'Controller status refreshed.':'USB is connected, but status is unavailable. The last snapshot may be out of date.',ok?'info':'error');
     });
     el('controllerLog').onclick=()=>g.downloadText(session.capture.text,'Skelly-USB-log.txt','text/plain');
+    function checkSession(generation){
+      if(!session.port||state.generation!==generation)throw Error('USB disconnected. Reconnect and read saved settings to compare again.');
+    }
     async function write(program,kind='routine'){
+      const generation=state.generation;
       consent();
       window.SkellyAudioCheck?.(program.scenes);
       if(program.rotate&&program.random&&!state.randomScenes)throw Error('Random scenes need the updated universal firmware. Open First-time setup, upload it, then reconnect.');
@@ -118,21 +123,25 @@
         await session.writeSettings(words,r.crc(words),p=>state.say(p==='waiting'?'Received. Waiting for current actions and full cooldowns to finish…':'Sending settings · '+p+'%','busy'));
         state.say('Received. Checking the controller’s read-back…','busy');
         const saved=await session.readSettings();
-        if(r.crc(saved.words)!==saved.crc||saved.crc!==r.crc(words))throw Error('Read-back did not match. Read saved settings before trying again.');
+        checkSession(generation);
+        if(r.crc(saved.words)!==saved.crc||saved.words.length!==words.length||saved.words.some((word,i)=>word!==words[i]))throw Error('Read-back did not match. Read saved settings before trying again.');
         window.SkellyScenes.recordController?.(r.decode(saved.words,g.DEFAULTS),kind);
         reviewedPort=session.port;verifiedSave={kind,words:JSON.stringify(words)};
       }catch(error){throw Error('Save was not verified. Read saved settings before trying again. Details: '+error.message);}
       state.say('Saved to ESP32 · read-back verified. Watch Skelly to confirm your changes.','ready');
       await state.refreshStatus();
     }
-    el('controllerWrite').onclick=()=>run('Save',()=>write({scenes:[{name:'My routine',seconds:600,config:g.readConfig(),audio:g.readAudioReference?.(g.readConfig())}],rotate:false}));
-    el('controllerScenes').onclick=()=>run('Save',async()=>{if(await window.SkellyScenes.confirmSendScenes?.()===false){state.say('No scenes sent. Update the scene or save as new first.');return;}await write(window.SkellyScenes.program(),'scenes');});
+    el('controllerWrite').onclick=()=>run('Save',()=>write(r.routine(g.readConfig(),g.readAudioReference?.(g.readConfig()))));
+    el('controllerScenes').onclick=()=>run('Save',async()=>{if(await window.SkellyScenes.confirmSendScenes?.()===false){state.say('No scenes sent. Update the scene or save it to the library first.');return;}await write(window.SkellyScenes.program(),'scenes');});
     el('controllerRead').onclick=()=>run('Read',async()=>{
+      const generation=state.generation;
       state.say('Reading saved settings…','busy');const saved=await session.readSettings();
+      checkSession(generation);
       if(r.crc(saved.words)!==saved.crc)throw Error('Read-back checksum mismatch.');
       const program=r.decode(saved.words,g.DEFAULTS);
       for(const scene of program.scenes){const errors=g.validate(scene.config);if(errors.length)throw Error(errors.join('\n'));}
       const loaded=await window.SkellyScenes.loadProgram(program);
+      checkSession(generation);
       reviewedPort=session.port;verifiedSave=null;
       window.SkellyScenes.recordController?.(program,'scenes');
       if(loaded===false){state.say('Settings read and verified. Your browser library and editor were kept.');await state.refreshStatus();return;}
@@ -142,12 +151,12 @@
     });
     el('controllerReset').onclick=()=>run('Save',async()=>{
       consent();const id=(Date.now()%1000000000)+1,after=session.messageSerial;
+      window.SkellyScenes.recordController?.(null);
+      verifiedSave=null;
       state.say('Restoring firmware defaults after current actions finish…','busy');
       await session.configReply('SKELLY CFG RESET '+id,id,s=>s==='USB CFG QUEUED '+id);
       const done=await session.waitFor(s=>s.startsWith('USB CFG APPLIED '+id+' ')||s.startsWith('USB CFG ERROR '+id+' '),after,210000);
       if(done.text.startsWith('USB CFG ERROR'))throw Error(done.text);
-      window.SkellyScenes.recordController?.(null);
-      verifiedSave=null;
       state.say('Firmware defaults restored. Read saved settings to load them in Studio.','ready');await state.refreshStatus();
     });
     el('universalDownload').onclick=()=>{

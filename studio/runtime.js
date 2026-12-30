@@ -48,5 +48,9 @@
     }
     return {scenes,rotate:!!words[2],random:words[2]===2};
   }
-  const api={schema,crc,encode,decode};if(typeof module!=='undefined')module.exports=api;if(typeof window!=='undefined')window.SkellyRuntime=api;
+  // Use exactly the same replacement program for review, verification and writing.
+  function routine(config,audio){
+    return {scenes:[{name:'My routine',seconds:600,config,audio}],rotate:false};
+  }
+  const api={schema,crc,encode,decode,routine};if(typeof module!=='undefined')module.exports=api;if(typeof window!=='undefined')window.SkellyRuntime=api;
 })();

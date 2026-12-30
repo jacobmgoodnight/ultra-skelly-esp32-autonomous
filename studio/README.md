@@ -5,6 +5,39 @@ A static browser configurator for the autonomous ESP32 controller.
 or open `index.html` from a local ZIP. No backend, account or build step is needed.
 Eye thumbnails and firmware generation work offline from the complete folder.
 
+### 3D preview and lighting
+
+Open **3D preview** and press **Play** for an illustrative rehearsal of the current
+editor. Drag the timeline to pause at a pose, choose **Next move**, change the
+viewing angle, or switch between portrait and full body. **Expand 3D preview**
+opens a larger view with the same controls and playhead. Motion plays at 1×,
+5×, 10× or 30×. **Next expression** and **Next palette** step through your
+selected rotations without editing the routine. **Reset** returns playback to
+the beginning. Lighting effects keep their normal sample speed and respect the
+lighting pause control and reduced motion. Playback starts only on request.
+
+The preview spaces out sample requests for legibility. It does not reproduce
+controller arbitration, clock windows, idle breaks, stored clip actions, exact
+motor paths, physical speed or jaw audio. It plays no sound, reads no devices
+and sends no commands. The [local anatomical model](images/rehearsal/README.md)
+uses WebGL 2 and gzip decompression. If unavailable, the ordinary editor,
+timing chart, downloads and USB workflow remain usable.
+
+Single-palette mode supports six-digit hex colors with an optional # and swapping
+unlinked colors. An incomplete code leaves the last valid color in place.
+**Both lights** sets both brightness values to the same level. Individual sliders
+remain independent. The shared controls are omitted on the single-channel device.
+
+### Check before saving
+
+Use **Read saved settings** for a comparison against the connected ESP32. You can
+keep your current work when Studio offers to replace it. Each review shows the
+last read and the proposed replacement by scene position, including changed
+names, holds and settings. Saving a routine sends just the editor as one scene.
+Saving a collection sends the saved browser library and excludes unfinished edits.
+Only matching read-back verifies the saved data. Keep the ESP32 powered after
+disconnecting USB and observe the prop to confirm physical behavior.
+
 Skelly Live, the experimental talking-Skelly setup, is separate from Studio.
 It runs from a Windows laptop with a local companion and a single page; see the
 [Skelly Live guide](../docs/skelly-live-operator.md).
@@ -82,7 +115,7 @@ representative generated sketches and the compound diagnostic with core 3.3.12.
 
 ## Studio usability
 
-The section shortcuts keep Personality, Movement, Eyes, Lighting, Scenes, Preview
+The section shortcuts keep Personality, Movement, Eyes, Lighting, Scenes, 3D preview
 and Connect & save in reach on phones and desktop. First-time setup links directly
 to the model-specific browser installer; connecting an identified controller folds
 the introductory guidance. Everyday saves still require explicit replacement consent.
@@ -91,7 +124,7 @@ disable only Save this routine; saved scene collections can still be sent. A fai
 save/read-back clears the comparison and asks for a fresh read before retrying.
 See the [usability audit and before/after screenshots](../docs/studio-ux-audit.md).
 
-Scene builder uses visual cards with explicit Update/Save as new, Duplicate,
+Scene builder uses visual cards with explicit Update scene and Save new to library, Duplicate,
 Rename, keyboard-accessible ordering and one-step library Undo. Saved libraries
 keep their existing version-1 format and storage key. A separate recoverable draft
 stores valid editor changes locally; importing scenes or replacing unfinished edits

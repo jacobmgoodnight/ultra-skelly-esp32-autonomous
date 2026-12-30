@@ -1,0 +1,79 @@
+/* Studio only. Keep the offline install and experimental audio pages independent. */
+.mast{padding:16px 0}
+.hero{padding:20px 0 12px;max-width:none}
+.hero h1{font-size:clamp(30px,3.2vw,46px);margin:0 0 10px}
+.hero p{max-width:none;font-size:14px;margin:0}
+.hero .kicker,.hero .chips{display:none}
+.shell{max-width:1250px}
+@media(min-width:901px){.layout{grid-template-columns:minmax(0,1fr) minmax(360px,37%)}}
+.output-panel{padding:18px}
+.rig-heading,.rig-overlay,.rig-buttons,.rig-camera{display:flex;align-items:center;gap:8px}
+.rig-heading,.rig-overlay{justify-content:space-between}
+.rig-heading h2{margin:0;font-size:18px;letter-spacing:-.03em}
+#rigExpand{font-size:12px;font-weight:600;cursor:pointer;padding:0 4px;min-height:44px;background:none;color:#cfb7ff;border:none}
+#rigExpand:disabled{display:none}
+#rigDialog{width:min(94vw,790px);max-height:96dvh;overscroll-behavior:contain}
+#rigDialog .dialog-head{padding:8px 18px}
+#rigDialog #rigClose{min-height:44px;cursor:pointer}
+#rigDialog #rehearsal{padding:14px;margin:0}
+#rigDialog #rigStage{height:clamp(250px,min(86vw,calc(96dvh - 315px)),740px)}
+@media(max-width:360px){.rig-heading h2{font-size:15px}#rigExpand{font-size:11px}}
+#rehearsal{margin-top:12px}
+#rigStage{isolation:isolate;position:relative;width:100%;height:clamp(270px,40vh,405px);background:#121729 url('./images/rehearsal/dusk.jpg') center/cover;overflow:hidden;border-radius:12px}
+#rigStage:before{content:'';position:absolute;inset:0;background:var(--bounce);opacity:.53;mix-blend-mode:screen}
+#rigStage.full-body:after{background:radial-gradient(ellipse 24% 3% at 50% 97%,#010309b0,transparent),linear-gradient(transparent 70%,#06081766)}
+#rigStage:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 43%,transparent 40%,#04081555 95%),linear-gradient(transparent 75%,#050815ca)}
+#rigCanvas{width:100%;height:100%;position:absolute;inset:0}
+.rig-eye{position:absolute;left:0;top:0;overflow:hidden;border-radius:50%;box-shadow:0 0 3px 1px #080911}
+.rig-eye img{width:100%;height:100%;display:block;filter:saturate(.8)}
+.rig-eye:after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 42% 56%,transparent 16%,#08081944 45%,#070817e8 76%),linear-gradient(#07061788,transparent 60%)}
+.light-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0 16px;font-size:13px}
+.light-tools input{flex:1;min-width:80px;width:100px;accent-color:var(--purple)}
+.light-tools output{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
+.light-tools button,.rig-looks button{font:inherit;font-size:13px;min-height:44px;background:#202b3d;color:#d9c4fc;border:1px solid #42506a;padding:6px 12px;border-radius:8px;cursor:pointer}
+.light-tools button:disabled{opacity:.55;cursor:default}
+.rig-looks{display:flex;gap:6px}
+.rig-looks button{flex:1;min-width:0;margin-bottom:8px}
+#rigStage[hidden]~.rig-looks{display:none}
+.hex-row input{font:13px ui-monospace,monospace;color:var(--text);background:#0c1321;border:1px solid #465873;border-radius:7px;padding:8px;width:98px;max-width:100%;min-height:40px;margin-left:4px}
+.hex-row input[aria-invalid=true]{border-color:var(--red)}
+@media(max-width:520px){.light-tools button{width:100%}.hex-row input{display:block;margin:5px 0 0;width:100%}}
+.rig-info{font-size:12px;color:#afbad0;margin-bottom:8px}
+.rig-info summary{cursor:pointer;color:#cbb2fa}
+.save-review caption{text-align:left;font-weight:700;margin:14px 0 4px}
+.save-review th{color:#bbc6dc;font-weight:550}
+.rig-overlay{position:absolute;bottom:11px;left:14px;right:14px;z-index:1;color:#f2f0fd;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+#rigAction{overflow-wrap:anywhere}
+#rigControls{border:0;margin:0;padding:0;min-width:0}
+#rigControls input{accent-color:#bd9afa;cursor:pointer;display:block;padding:0;min-width:0;margin:0;height:34px;width:100%}
+#rigControls button,#rigSpeed{font:inherit;font-weight:600;font-size:13px;line-height:1.2;min-height:44px;margin:0;padding:6px 9px;background:#1c2639;color:var(--text);border:1px solid #39475e;border-radius:9px;cursor:pointer;min-width:0;width:auto}
+#rigControls button:hover,#rigSpeed:hover{border-color:var(--purple)}
+#rigControls #rigPlay{background:#c2a4fa;color:#151026;flex:1.1}
+.rig-buttons button{flex:1}
+.rig-buttons #rigNext{flex:1.7}
+.rig-camera{font-size:12px;color:#b2bdd1;margin-top:5px}
+#rigControls #rigAngle{flex:1}
+#rigControls #rigView{color:#cdb3ff;background:none;border:0;padding-right:0}
+#rigStatus{margin:1px 0 10px;line-height:1.45}
+#rigInvalid{color:var(--amber)}
+#rigControls:disabled{opacity:.5}
+#rigStage[hidden]+#rigControls{display:none}
+#controllerRoutineHelp[data-replacement=true]{color:var(--amber)}
+.output-panel .controller-jump{margin:8px 0 14px}
+.save-review{overflow-wrap:anywhere}
+.save-review table{width:100%;text-align:left;font-size:13px;table-layout:fixed;border-collapse:collapse}
+.save-review th,.save-review td{padding:8px 4px;vertical-align:top;border-bottom:1px solid var(--line)}
+.save-review td:last-child{color:var(--green)}
+.save-review h4{margin:14px 0 4px}
+#collectionSave[data-multiple="true"]{border:1px solid #67538a;padding:12px;border-radius:10px}
+@media(max-width:900px){
+  #rigStage{height:clamp(265px,85vw,430px)}
+  .hero{padding:15px 0 8px}
+  .hero h1{font-size:28px}
+  .hero p{font-size:13px}
+}
+@media(max-width:415px){
+  .output-panel{padding:14px}
+  .rig-buttons{gap:4px}
+  #rigControls button,#rigSpeed{padding:4px;font-size:12px}
+}

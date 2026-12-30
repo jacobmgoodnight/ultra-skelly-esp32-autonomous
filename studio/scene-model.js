@@ -90,6 +90,54 @@
     const config={...clone(g.DEFAULTS),...clone(g.PRESETS[look.preset]),...g.paletteSettings(look.palette),...target,eyesEnabled:true,eyeChoices:look.eyes,torsoEffect:look.effect,headEffect:look.effect,torsoBrightness:255,headBrightness:255,torsoSpeed:125,headSpeed:125,clockEnabled:false,restEnabled:false,jawEnabled:false};
     return {name:look.name,seconds:600,profile:JSON.parse(g.createProfile(g.adaptDevice(config),{}))};
   }
-  const api={SceneLibrary,validateLibrary,minutesToSeconds,editorKey,parseDraft,timingNotes,sceneSummary,comparisonRows,routinePreview,starter};
+  // Compare canonical USB round trips. Browser-only names and clip annotations
+  // must not appear as controller changes, nor should ordering within bit sets.
+  function programChanges(before,proposal,runtime,g){
+    const after=runtime.decode(runtime.encode(proposal.scenes,proposal.rotate,g.validate,proposal.random),g.DEFAULTS);
+    const sections=[];
+    const policy=p=>!p.rotate?'Off':p.random?'Random':'In order';
+    const display=(k,v)=>{
+      if(typeof v==='boolean')return v?'On':'Off';
+      if(k==='deviceId')return v==='ultra'?'Ultra Skelly v2':'12-foot (experimental)';
+      if(k==='clockStart'||k==='clockEnd')return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0');
+      if(k==='clockDays')return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].filter((d,i)=>v&(1<<i)).join(', ');
+      if(k==='compoundMasks')return v.map(i=>({3:'Head + arm',5:'Head + torso',6:'Arm + torso',7:'All three'})[i]).join(', ')||'None';
+      if(k==='lightPalettes')return v.map(i=>i+1).join(', ');
+      if(Array.isArray(v))return v.join(', ')||'None';
+      if(k.endsWith('Effect'))return ['','Static','Strobe','Pulsing'][v];
+      if(k.endsWith('Brightness'))return Math.round(v/255*100)+'% ('+v+')';
+      if(k==='jawFollowupMotor')return ['Off','Arm','Torso','Alternating'][v];
+      if(k==='lightRestoreMode')return ['At connection','After playback','During and after'][v];
+      if(k==='eyeJawMode')return ['From MP3','Restore','Change','Exclusive audio'][v];
+      if(/Min$|Max$|Sec$|^lightInterval$/.test(k))return v+' s';
+      return String(v)||'None';
+    };
+    const label=k=>{
+      const name=k.replace(/^palette(\d)/,(_,i)=>'Palette '+(Number(i)+1)).replace(/([A-Z])/g,' $1').trim();
+      return name[0].toUpperCase()+name.slice(1).toLowerCase();
+    };
+    const program=[];
+    if(policy(before)!==policy(after))program.push(['Scene switching',policy(before),policy(after)]);
+    if(before.scenes.length!==after.scenes.length)program.push(['Scenes',before.scenes.length,after.scenes.length]);
+    if(program.length)sections.push({title:'Program',rows:program});
+    for(let i=0;i<Math.max(before.scenes.length,after.scenes.length);i++){
+      const a=before.scenes[i],b=after.scenes[i],rows=[];
+      if(a?.name!==b?.name)rows.push(['Name',a?.name??'—',b?.name??'Removed']);
+      if(!a||!b){
+        const scene=a??b,summary=sceneSummary(scene.config);
+        for(const [key,value] of [['Hold',scene.seconds+' s'],['Movement',summary.motors],['Eyes',summary.eyes],['Lighting',summary.lights],['Mouth',scene.config.jawEnabled?'File #'+scene.config.jawFile:'Off']])
+          rows.push([key,a?value:'—',b?value:'—']);
+      }else{
+        if(a.seconds!==b.seconds)rows.push(['Hold',a.seconds+' s',b.seconds+' s']);
+        for(const key of Object.keys(b.config)){
+          const x=a.config[key],y=b.config[key];
+          if(JSON.stringify(x)!==JSON.stringify(y))rows.push([label(key),display(key,x),display(key,y)]);
+        }
+      }
+      if(rows.length)sections.push({title:'Scene '+(i+1)+' · '+(b??a).name,rows});
+    }
+    return sections;
+  }
+  const api={programChanges,SceneLibrary,validateLibrary,minutesToSeconds,editorKey,parseDraft,timingNotes,sceneSummary,comparisonRows,routinePreview,starter};
   if(typeof module!=='undefined')module.exports=api;if(typeof window!=='undefined')window.SkellySceneModel=api;
 })();

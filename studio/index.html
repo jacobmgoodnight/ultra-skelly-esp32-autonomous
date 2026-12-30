@@ -9,19 +9,23 @@
 <script src="./template.js?v=02956163b422" defer></script>
 <script src="./experience.js?v=63da65c09f7c" defer></script>
 <script src="./runtime-schema.js?v=cbef716262c7" defer></script>
-<script src="./runtime.js?v=cd8425c9a6a5" defer></script>
+<script src="./runtime.js?v=4bc94d009a61" defer></script>
 <script src="./serial.js?v=58497297ca88" defer></script>
-<script src="./app.js?v=87c434d5f9d4" defer></script>
-<script src="./scene-model.js?v=52758fbcd976" defer></script>
-<script src="./scenes.js?v=f02749e946ca" defer></script>
-<script src="./looks.js?v=55dee1d1c002" defer></script>
+<script src="./app.js?v=bf6d29bb0aa9" defer></script>
+<script src="./scene-model.js?v=6e71111227d2" defer></script>
+<script src="./scenes.js?v=799e06e1de1d" defer></script>
+<script src="./looks.js?v=333c693f9cf1" defer></script>
 <script src="./release.js?v=5c425add56d7" defer></script>
-<script src="./controller-state.js?v=5397557df793" defer></script>
+<script src="./controller-state.js?v=0cb9a0b56f46" defer></script>
 <script src="./audio.js?v=3c79ada4d093" defer></script>
 <script src="./audio-prep.js?v=460944ee3d5f" defer></script>
 <script src="./audio-prep-ui.js?v=a583d5bd2c89" defer></script>
 <script src="./audio-ui.js?v=0e6c4d673d54" defer></script>
-<script src="./controller.js?v=6abbd54d0f1e" defer></script>
+<script src="./controller.js?v=7f1451edf34a" defer></script>
+<link rel="stylesheet" href="./rehearsal.css?v=d5c6f7479859">
+<script src="./rig.js?v=d5dad0ba8cdd" defer></script>
+<script src="./rehearsal.js?v=266f3765624a" defer></script>
+<script src="./images/rehearsal/bones.js?v=d9b6b86c8544" async></script>
 </head>
 <body>
 <a class="skip-link" href="#personality">Skip to routine controls</a>
@@ -32,12 +36,12 @@
 </header>
 <section class="hero" aria-label="Introduction">
   <span class="kicker">BUILD YOUR OWN AUTONOMOUS SKELLY</span>
-  <h1>Make your Skelly<br><em>come alive.</em></h1>
+  <h1>Make your Skelly <em>come alive.</em></h1>
   <p>Choose a personality, customize movement, eyes and lighting, then connect and save to your ESP32 over USB. Watch Skelly to verify the result.</p>
   <div class="chips"><span>Runs on its own after setup</span><span>No Wi-Fi or account</span><span>Custom movement, eyes &amp; lights</span></div>
 </section>
 <nav class="studio-nav" aria-label="Studio sections">
-  <a href="#personality">Personality</a><a href="#movement">Movement</a><a href="#expressions">Eyes</a><a href="#lighting">Lighting</a><a href="#scenes">Scenes</a><a href="#finish">Preview</a><a class="nav-save" href="#controllerPanel">Connect &amp; save</a>
+  <a href="#personality">Personality</a><a href="#movement">Movement</a><a href="#expressions">Eyes</a><a href="#lighting">Lighting</a><a href="#scenes">Scenes</a><a href="#finish">3D preview</a><a class="nav-save" href="#controllerPanel">Connect &amp; save</a>
 </nav>
 <p id="draftTopNotice" class="draft-top-notice" hidden><a id="draftReview" href="#scenes">Previous editor draft found · review or restore your edits →</a></p>
 <main class="layout">
@@ -45,7 +49,7 @@
   <div class="controls">
     <details class="panel fold-panel" id="first-run">
       <summary><span><small>NEW HERE?</small><strong>First-time setup &amp; tips</strong></span><span class="fold-icon" aria-hidden="true">+</span></summary><div class="fold-content">
-      <p id="firstRunIntro">Choose Subtle for a spooky head turn every 1–2 minutes. No wiring to the prop is needed.</p>
+      <p id="firstRunIntro">Normal starts with head turns and occasional arm movement. Choose Subtle for head only.</p>
       <p id="firstRunDevice" class="small-description">Use a 6.5-foot Ultra Skelly v2 and an original ESP32-WROOM. Other models are unverified.</p>
       <p><a data-browser-install class="install-link" href="./install.html">First time? Install firmware →</a></p>
       <p class="small-description">Install once using desktop Chrome or Edge and a USB data cable. Already set up? <a href="#controllerPanel">Connect and read your saved settings</a> before editing.</p>
@@ -122,15 +126,23 @@
         <label id="linkLightRow"><input id="linkLightColors" type="checkbox"> Link colors</label></div>
         <fieldset id="lightRotationOptions" hidden disabled><legend>Rotate palettes</legend><label>Change every <input id="lightInterval" type="number" value="90" min="15" max="3600" aria-label="Lighting palette interval seconds"> seconds</label>
           <div class="rotation-choices"><label><input class="light-palette-choice" type="checkbox" value="0" checked> Halloween</label><label><input class="light-palette-choice" type="checkbox" value="1" checked> Haunted</label><label><input class="light-palette-choice" type="checkbox" value="2" checked> Moonlight</label><label><input class="light-palette-choice" type="checkbox" value="3" checked> Ember</label></div><small>Choose two or more. Each change picks a different palette.</small></fieldset>
+        <div class="light-tools" data-look-ui id="lightTools">
+          <button type="button" id="swapColors">Swap colors</button>
+          <label for="bothBrightness">Both lights</label>
+          <input id="bothBrightness" type="range" min="0" max="255" value="255" aria-describedby="bothValue">
+          <output id="bothValue" for="bothBrightness">100%</output>
+        </div>
         <div class="light-channel-grid">
         <section class="light-channel" aria-labelledby="torsoLightTitle"><h3 id="torsoLightTitle">Torso</h3>
           <label class="light-custom-color">Color <input type="color" id="torsoColor" value="#ff0000" aria-label="Torso light color"></label>
+          <label class="light-custom-color hex-row" data-look-ui>Hex <input id="torsoHex" aria-label="Torso hexadecimal color" type="text" maxlength="7" spellcheck="false" autocomplete="off" placeholder="#RRGGBB"></label>
           <label>Brightness <output id="torsoBrightnessValue" for="torsoBrightness">100%</output><input type="range" id="torsoBrightness" min="0" max="255" value="255" aria-label="Torso brightness"></label>
           <label>Effect <select id="torsoEffect" aria-label="Torso effect"><option value="1">Static</option><option value="3">Pulsing</option><option value="2">Strobe</option></select></label>
           <label id="torsoSpeedRow" hidden>Speed <span class="range-ends">Slow <span>Fast</span></span><input id="torsoSpeed" type="range" value="125" min="0" max="254" aria-label="Torso effect speed"></label>
         </section>
         <section class="light-channel" aria-labelledby="headLightTitle"><h3 id="headLightTitle">Head</h3>
           <label class="light-custom-color">Color <input type="color" id="headColor" value="#ff6000" aria-label="Head light color"></label>
+          <label class="light-custom-color hex-row" data-look-ui>Hex <input id="headHex" aria-label="Head hexadecimal color" type="text" maxlength="7" spellcheck="false" autocomplete="off" placeholder="#RRGGBB"></label>
           <label>Brightness <output id="headBrightnessValue" for="headBrightness">100%</output><input type="range" id="headBrightness" min="0" max="255" value="255" aria-label="Head brightness"></label>
           <label>Effect <select id="headEffect" aria-label="Head effect"><option value="1">Static</option><option value="3">Pulsing</option><option value="2">Strobe</option></select></label>
           <label id="headSpeedRow" hidden>Speed <span class="range-ends">Slow <span>Fast</span></span><input id="headSpeed" type="range" value="125" min="0" max="254" aria-label="Head effect speed"></label>
@@ -143,7 +155,7 @@
       </div>
     <details class="panel fold-panel" id="scenes"><summary><span><strong>Scene builder</strong><small>Save a complete look, or rotate a few throughout the evening</small></span><span class="fold-icon" aria-hidden="true">+</span></summary><div class="fold-content">
       <p class="small-description">Optional: keep up to four complete looks in this browser, then use Save scene collection to send them to your ESP32.</p>
-      <div class="scene-savebar"><div><p id="editorStatus" role="status">Editing a new scene</p><p id="lookDeviceStatus" class="small-description">ESP32 · connect and read to compare</p></div><div class="scene-editor-actions"><button id="sceneUpdate" type="button" disabled>Update scene</button><button id="sceneSave" type="button">Save as new</button><button id="sceneRevert" type="button" disabled>Revert edits</button></div><a href="#controllerPanel">Connect &amp; send ↓</a></div>
+      <div class="scene-savebar"><div><p id="editorStatus" role="status">Editing a new scene</p><p id="lookDeviceStatus" class="small-description">ESP32 · connect and read to compare</p></div><div class="scene-editor-actions"><button id="sceneUpdate" type="button" disabled>Update scene</button><button id="sceneSave" type="button">Save new to library</button><button id="sceneRevert" type="button" disabled>Revert edits</button></div><a href="#controllerPanel">Connect &amp; send ↓</a></div>
       <div class="scene-editor-header">
 
       <p id="draftStatus" class="small-description">Edits stay here until saved as a scene or sent to the ESP32.</p>
@@ -189,13 +201,18 @@
       </div>
       <section class="controller-step" aria-labelledby="saveHeading"><h3 id="saveHeading">3 · Save your changes</h3>
       <p class="small-description" id="controllerRoutineHelp">Save this routine sends the settings in the editor above. You don’t need to create a scene.</p>
+      <details id="reviewRoutine" class="instructions save-review" hidden>
+        <summary>Review changes to this routine</summary>
+        <div id="routineDiff"></div>
+      </details>
       <p id="deviceSaveStatus" class="save-comparison" role="status">Editing locally · connect and read to compare ESP32 settings</p>
       <div class="error" id="error" role="alert" tabindex="-1" hidden></div>
       <label class="controller-consent"><input id="controllerConsent" type="checkbox"> Replace the controller’s saved routine when its current actions finish</label>
-      <button id="controllerWrite" class="controller-save" type="button" aria-describedby="controllerRoutineHelp deviceSaveStatus error" disabled>Save this routine</button>
+      <button id="controllerWrite" class="controller-save" type="button" aria-describedby="controllerRoutineHelp deviceSaveStatus error" disabled>Save this routine to ESP32</button>
       <p class="small-description">Wait for <strong>read-back verified</strong> before unplugging. Then watch Skelly while attended to verify movement, eyes and lights.</p>
       <details class="instructions" id="retentionCheck"><summary>Optional · check it stays saved after a restart</summary><ol><li>Unplug the ESP32 and switch Skelly off for 10 seconds.</li><li>Plug both back in, choose <strong>Connect ESP32</strong>, then <strong>Read saved settings</strong>.</li><li>The status above should say <strong>matches verified settings</strong>, and Skelly should start the same routine without a burst of movement.</li></ol><p>If either is different, save your settings (.json) and note what Skelly did.</p></details>
-      <details class="instructions controller-optional"><summary>Optional · save a scene collection</summary><p>Scenes saved in Scene builder stay in this browser. Use this action to replace the ESP32’s program with that saved collection, including its scene order. Unfinished editor changes are excluded.</p><button id="controllerScenes" type="button" disabled>Save scene collection</button></details>
+      <details class="instructions controller-optional" id="collectionSave"><summary id="collectionTitle">Save a scene collection</summary><p>Scenes saved in Scene builder stay in this browser. Use this action to replace the ESP32’s program with that saved collection, including its scene order. Unfinished editor changes are excluded.</p><details id="reviewScenes" class="instructions save-review" hidden><summary>Review collection changes</summary><div id="collectionDiff"></div></details>
+        <button id="controllerScenes" type="button" disabled>Save scene collection to ESP32</button></details>
       </section>
       <details class="instructions" id="controllerSetup"><summary>First-time setup · install firmware once</summary>
         <p>New ESP32, or firmware update needed? Install universal firmware, then return here to connect and save. Everyday settings changes do not need another installation. Available release: <span id="controllerRelease">2026.10.24-preview.2</span>. <a href="../CHANGELOG.md">What changed →</a></p>
@@ -347,7 +364,36 @@
   </div>
   <aside class="output" id="finish">
     <div class="panel output-panel">
-      <span class="eyebrow">YOUR SKELLY</span><h2 class="purple-title">Make it yours.</h2>
+      <div class="rig-heading"><h2>Your Skelly</h2><button id="rigExpand" type="button" aria-haspopup="dialog" disabled>Expand 3D preview</button></div>
+      <section id="rehearsal" data-look-ui aria-label="Illustrative 3D rehearsal">
+        <div id="rigStage">
+          <canvas id="rigCanvas" aria-label="Illustrative skeleton using the current editor settings"></canvas>
+          <span class="rig-eye" hidden><img alt=""></span><span class="rig-eye" hidden><img alt=""></span>
+          <div class="rig-overlay"><span id="rigAction">Resting</span><span id="rigClock">0:00</span></div>
+        </div>
+        <fieldset id="rigControls" disabled>
+          <input type="range" id="rigTime" aria-label="Rehearsal time" min="0" max="900" step="0.1" value="0">
+          <div class="rig-buttons">
+            <button id="rigPlay" type="button" aria-pressed="false">Play</button>
+            <button id="rigNext" type="button">Next move</button>
+            <button id="rigReset" type="button">Reset</button>
+            <select id="rigSpeed" aria-label="Playback speed"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option></select>
+          </div>
+          <div class="rig-camera"><label for="rigAngle">Angle</label><input type="range" id="rigAngle" min="-38" max="38" value="-12"><button type="button" id="rigView">Full body</button></div>
+        </fieldset>
+        <div class="rig-looks">
+          <button type="button" id="rigEye" hidden>Next expression</button>
+          <button type="button" id="rigPalette" hidden>Next palette</button>
+        </div>
+        <p class="small-description" id="rigStatus">Loading the local 3D model…</p>
+        <details class="rig-info"><summary>How the preview works</summary>
+          <p>Play starts at a sample movement. Drag the timeline to inspect a pose. The preview spaces out requests so you can see each motion. It skips clock windows and idle breaks. Lighting effects stay at normal speed.</p>
+          <p>Studio shows a generic skeleton. Stored eyes and lights, audio content and the actual prop position are unknown. Nothing in this preview connects to Skelly.</p>
+          <p>Adapted from <a href="https://github.com/Charleeh/ecorche" target="_blank" rel="noopener">Écorché by Charleeh</a>, based on BodyParts3D © DBCLS and Z-Anatomy by Gauthier Kervyn. Articulated model under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. <a href="./images/rehearsal/README.md">Credits</a></p>
+        </details>
+        <p id="rigInvalid" hidden>Preview paused. Fix invalid settings to resume.</p>
+      </section>
+      <a class="download controller-jump" href="#controllerPanel">Connect &amp; save to ESP32</a>
       <div class="stat-list"><div><span>HEAD</span><strong id="headSummary">35–75 sec</strong></div><div><span>TORSO</span><strong id="torsoSummary">Off</strong></div><div><span>ARM</span><strong id="armSummary">150–240 sec</strong></div><div class="eyes-summary"><span>EYES</span><strong><img id="summaryEyeImage" src="./images/eyes/eye_icon_1.png" alt="" width="30" height="30" hidden><span id="summaryEyeRotation" class="eye-rotation" role="img" aria-label="Random expression rotation" hidden>↻</span><span id="eyeSummary">Off · optional</span></strong></div><div class="lighting-summary"><span>LIGHTING</span><strong><span id="lightSummary">Off</span></strong></div></div>
       <div id="lightingPreview" class="lighting-preview" role="group" aria-label="Illustrative lighting preview" hidden>
         <div class="lighting-preview-channels"><div class="lighting-preview-channel"><span id="previewTorsoLabel">Torso</span><span class="effect-swatch" data-light-swatch="torso" role="img"><i></i></span></div><div class="lighting-preview-channel" id="previewHeadRow"><span>Head</span><span class="effect-swatch" data-light-swatch="head" role="img"><i></i></span></div></div>
@@ -361,12 +407,12 @@
       <p id="timelineBeyond" class="small-description" hidden></p>
       <p id="timelineEmpty" class="small-description" hidden>No scheduled events in this window.</p>
       <p id="validationJump" class="validation-jump" hidden><a href="#error">Review settings before saving →</a></p>
-      <a class="download controller-jump" href="#controllerPanel">Connect &amp; save ↓</a>
+      <details class="instructions" id="developerOptions"><summary>Advanced · Arduino source</summary>
       <button id="download" class="secondary" type="button">Download Arduino sketch (.ino)</button>
       <button id="preview" class="secondary" type="button">Preview generated code</button>
-      <p class="small-description">Arduino downloads are an alternative installation method. Everyday changes use Connect &amp; save.</p>
-      <div class="profile-actions"><button id="saveProfile" class="secondary" type="button">Save settings (.json)</button><button id="loadProfile" class="secondary" type="button">Load settings</button><input id="profileFile" class="sr-only" type="file" accept=".json,application/json" aria-label="Choose saved Studio settings"></div>
-      <p id="profileStatus" class="small-description" role="status">Save a profile to keep your settings.</p>
+      <p class="small-description">Arduino downloads are an alternative installation method. Everyday changes use Connect &amp; save.</p></details>
+      <div class="profile-actions"><button id="saveProfile" class="secondary" type="button">Save to computer (.json)</button><button id="loadProfile" class="secondary" type="button">Load settings</button><input id="profileFile" class="sr-only" type="file" accept=".json,application/json" aria-label="Choose saved Studio settings"></div>
+      <p id="profileStatus" class="small-description" role="status">Keep a backup of this routine on your computer.</p>
       <details class="instructions"><summary>Other installation options</summary><p>Use <a href="#controllerPanel">Connect &amp; save</a> for universal setup and USB settings. A downloaded custom sketch can instead be compiled/uploaded with Arduino IDE or CLI using ESP32 Dev Module and core 3.3.12. Once installed, it runs without the browser or computer.</p><p><a href="../docs/setup.md">Setup guide →</a></p></details>
     </div>
   </aside>
@@ -374,6 +420,9 @@
 <section class="live-teaser" aria-labelledby="liveTeaserHeading"><details class="instructions"><summary id="liveTeaserHeading">Experimental · Skelly Live, the talking Skelly</summary><p>Visitors talk and Skelly answers through its own speaker, using a Windows laptop and a microphone near the prop. It is separate from this controller: the ESP32 stays unplugged while it runs. Replies and voice are still being improved.</p><p><a href="../docs/skelly-live-operator.md">Skelly Live guide →</a></p></details></section>
 <footer>Community-made ESP32 controller for Ultra Skelly by Jacob Goodnight.</footer>
 </div>
+<dialog id="rigDialog" aria-labelledby="rigTitle">
+  <div class="dialog-head"><strong id="rigTitle">3D preview</strong><button type="button" id="rigClose" autofocus>Close</button></div>
+</dialog>
 <dialog id="paletteDialog" class="small-dialog" aria-labelledby="paletteDialogTitle"><div class="dialog-head"><strong id="paletteDialogTitle">Edit palette</strong><button type="button" id="paletteDialogClose" aria-label="Close palette editor">✕</button></div><div class="dialog-body"><fieldset data-palette-editor="0" hidden><legend>Palette 1</legend><label>Name <input id="palette0Name" maxlength="24" value="Halloween"></label><div class="palette-edit-colors"><label>Torso <input type="color" id="palette0Torso" value="#ff6000"></label><label>Head <input type="color" id="palette0Head" value="#00ff00"></label></div><label><input type="checkbox" class="palette-link" data-palette-link="0"> Link torso &amp; head colors</label></fieldset>
 <fieldset data-palette-editor="1" hidden><legend>Palette 2</legend><label>Name <input id="palette1Name" maxlength="24" value="Haunted"></label><div class="palette-edit-colors"><label>Torso <input type="color" id="palette1Torso" value="#8000ff"></label><label>Head <input type="color" id="palette1Head" value="#00e6cc"></label></div><label><input type="checkbox" class="palette-link" data-palette-link="1"> Link torso &amp; head colors</label></fieldset>
 <fieldset data-palette-editor="2" hidden><legend>Palette 3</legend><label>Name <input id="palette2Name" maxlength="24" value="Moonlight"></label><div class="palette-edit-colors"><label>Torso <input type="color" id="palette2Torso" value="#176bff"></label><label>Head <input type="color" id="palette2Head" value="#c8e8ff"></label></div><label><input type="checkbox" class="palette-link" data-palette-link="2"> Link torso &amp; head colors</label></fieldset>
